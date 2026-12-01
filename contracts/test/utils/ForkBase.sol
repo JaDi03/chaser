@@ -55,8 +55,13 @@ abstract contract ForkBase is Test {
     TestToken internal token1;
 
     function _setUpFork() internal {
-        string memory cfg = vm.readFile(string.concat(vm.projectRoot(), "/../config/networks/unichain-sepolia.json"));
+        // a config passed in the environment, such as one pointing at a local fork node, replaces the tracked file
+        string memory cfg = vm.envOr("CHASER_CONFIG_JSON", string(""));
+        if (bytes(cfg).length == 0) {
+            cfg = vm.readFile(string.concat(vm.projectRoot(), "/../config/networks/unichain-sepolia.json"));
+        }
         vm.createSelectFork(vm.parseJsonString(cfg, ".rpcUrl"), FORK_BLOCK);
+        assertEq(block.chainid, vm.parseJsonUint(cfg, ".chainId"));
         posm = IPositionManager(vm.parseJsonAddress(cfg, ".uniswap.positionManager"));
         permit2 = IAllowanceTransfer(vm.parseJsonAddress(cfg, ".uniswap.permit2"));
         proxy = vm.parseJsonAddress(cfg, ".reactive.callbackProxy");
