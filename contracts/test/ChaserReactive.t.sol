@@ -349,24 +349,31 @@ contract ChaserReactiveTest is Test {
 
     // A6, D3: parameters out of bounds are refused
     function test_constructorBounds() public {
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, address(0), POOL_ID, 1_000_000, TIMEOUT, CONFIRM, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 299_999, TIMEOUT, CONFIRM, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 3_000_001, TIMEOUT, CONFIRM, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 1_000_000, 59, CONFIRM, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 1_000_000, 1 days + 1, CONFIRM, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 1_000_000, TIMEOUT, 29, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 1_000_000, TIMEOUT, 1 days + 1, MAX_VAULTS);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 1_000_000, TIMEOUT, CONFIRM, 0);
-        vm.expectRevert(ChaserReactive.InvalidParams.selector);
-        new ChaserReactive(CHAIN, POOL_MANAGER, POOL_ID, 1_000_000, TIMEOUT, CONFIRM, 51);
+        _expectBadRc(address(0), 1_000_000, TIMEOUT, CONFIRM, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 299_999, TIMEOUT, CONFIRM, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 3_000_001, TIMEOUT, CONFIRM, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 1_000_000, 59, CONFIRM, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 1_000_000, 1 days + 1, CONFIRM, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 1_000_000, TIMEOUT, 29, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 1_000_000, TIMEOUT, 1 days + 1, MAX_VAULTS);
+        _expectBadRc(POOL_MANAGER, 1_000_000, TIMEOUT, CONFIRM, 0);
+        _expectBadRc(POOL_MANAGER, 1_000_000, TIMEOUT, CONFIRM, 51);
+    }
+
+    /// Deploys in its own call, so a refused constructor does not end the calling test.
+    function deployRc(address manager, uint64 gas, uint256 timeout, uint256 confirm, uint256 vaults)
+        external
+        returns (address)
+    {
+        return address(new ChaserReactive(CHAIN, manager, POOL_ID, gas, timeout, confirm, vaults));
+    }
+
+    function _expectBadRc(address manager, uint64 gas, uint256 timeout, uint256 confirm, uint256 vaults) internal {
+        try this.deployRc(manager, gas, timeout, confirm, vaults) {
+            fail();
+        } catch (bytes memory err) {
+            assertEq(bytes4(err), ChaserReactive.InvalidParams.selector);
+        }
     }
 
     /// Gas of one react() for a swap with every vault asking for a callback (the worst case), and with every vault

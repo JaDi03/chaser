@@ -3,14 +3,21 @@ pragma solidity 0.8.30;
 
 import {IPayable} from "reactive-lib/interfaces/IPayable.sol";
 import {IERC721} from "forge-std/interfaces/IERC721.sol";
+import {IAllowanceTransfer} from "permit2/src/interfaces/IAllowanceTransfer.sol";
+import {LiquidityAmounts} from "v4-periphery/libraries/LiquidityAmounts.sol";
+import {IHooks} from "v4-core/interfaces/IHooks.sol";
+import {IPoolManager} from "v4-core/interfaces/IPoolManager.sol";
+import {StateLibrary} from "v4-core/libraries/StateLibrary.sol";
+import {TickMath} from "v4-core/libraries/TickMath.sol";
 import {PoolKey} from "v4-core/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "v4-core/types/PoolId.sol";
-import {ChaserFactory} from "../src/ChaserFactory.sol";
+import {ChaserFactory, ICallbackReserve} from "../src/ChaserFactory.sol";
 import {ChaserVault} from "../src/ChaserVault.sol";
 import {ForkBase} from "./utils/ForkBase.sol";
 
 contract ChaserFactoryForkTest is ForkBase {
     using PoolIdLibrary for PoolKey;
+    using StateLibrary for IPoolManager;
 
     function setUp() public {
         _setUpFork();
@@ -206,12 +213,9 @@ contract ChaserFactoryForkTest is ForkBase {
         ChaserFactory.PoolConfig[] memory twice = new ChaserFactory.PoolConfig[](2);
         twice[0] = _config();
         twice[1] = _config();
-        vm.expectRevert(ChaserFactory.InvalidParams.selector);
-        new ChaserFactory(IPayable(payable(proxy)), posm, permit2, twice);
+        _expectBadFactoryWith(proxy, address(permit2), twice);
 
-        ChaserFactory.PoolConfig[] memory none = new ChaserFactory.PoolConfig[](0);
-        vm.expectRevert(ChaserFactory.InvalidParams.selector);
-        new ChaserFactory(IPayable(payable(proxy)), posm, permit2, none);
+        _expectBadFactoryWith(proxy, address(permit2), new ChaserFactory.PoolConfig[](0));
     }
 
     function test_poolListIsReadable() public view {
@@ -221,10 +225,200 @@ contract ChaserFactoryForkTest is ForkBase {
         assertEq(factory.poolConfig(poolId).reactive, rc);
     }
 
+    function test_constructorRefusesEachBadValueAlone() public {
+        _expectBadFactoryWith(address(0), address(permit2), _one(_config()));
+        _expectBadFactoryWith(proxy, address(0), _one(_config()));
+        ChaserFactory.PoolConfig memory p = _config();
+        p.reactive = address(0);
+        _expectBadFactory(p);
+        p = _config();
+        p.key.tickSpacing = 0;
+        _expectBadFactory(p);
+        p = _config();
+        p.key.tickSpacing = -SPACING;
+        _expectBadFactory(p);
+        p = _config();
+        p.maxDeviationTicks = -1;
+        _expectBadFactory(p);
+    }
+
+    // each pair is bad on both sides, so a check that only fires when exactly one side is bad still refuses it
+    function test_constructorRefusesBadPairs() public {
+        ChaserFactory.PoolConfig memory p = _config();
+        p.reactive = address(0);
+        p.key.tickSpacing = -SPACING;
+        p.widthTicks = WIDTH;
+        _expectBadFactory(p);
+        p = _config();
+        p.key.tickSpacing = 0;
+        p.widthTicks = 0;
+        _expectBadFactory(p);
+        p = _config();
+        p.widthTicks = 900;
+        p.maxDeviationTicks = 0;
+        _expectBadFactory(p);
+    }
+
+    function test_constructorAcceptsADeviationEqualToTheWidth() public {
+        ChaserFactory.PoolConfig memory p = _config();
+        p.maxDeviationTicks = WIDTH;
+        assertEq(_newFactory(p).poolConfig(poolId).maxDeviationTicks, WIDTH);
+    }
+
+    // the slippage is the difference of two ticks: 64 against 63 is one tick, though their bits differ widely
+    function test_slippageIsTheTickDifference() public {
+        _moveTo(64);
+        assertEq(_tick(), 64);
+        _createIn(factory, poolId, 10e18, 10e18, 63, 1, "");
+    }
+
+    function test_slippageBoundsAreInclusive() public {
+        int24 tick = _tick();
+        _createIn(factory, poolId, 10e18, 10e18, tick, 0, "");
+        _createIn(factory, poolId, 10e18, 10e18, tick - 5, 5, "");
+        _createIn(factory, poolId, 10e18, 10e18, tick + 5, 5, "");
+    }
+
+    function test_slippagePastTheBoundsIsRefused() public {
+        int24 tick = _tick();
+        _createIn(
+            factory,
+            poolId,
+            10e18,
+            10e18,
+            tick + 6,
+            5,
+            abi.encodeWithSelector(ChaserFactory.PriceMoved.selector, tick, tick + 6)
+        );
+        _createIn(
+            factory,
+            poolId,
+            10e18,
+            10e18,
+            tick - 5,
+            -1,
+            abi.encodeWithSelector(ChaserFactory.PriceMoved.selector, tick, tick - 5)
+        );
+    }
+
+    function test_rangeMayEndAtTheHighestUsableTick() public {
+        int24 start = TickMath.maxUsableTick(SPACING) - WIDTH / 2;
+        (ChaserFactory f, PoolId id) = _edgeFactory(start);
+        ChaserVault v = ChaserVault(payable(_createIn(f, id, 1e6, 1e30, start, 0, "")));
+        assertEq(v.tickUpper(), TickMath.maxUsableTick(SPACING));
+    }
+
+    // a range from the lowest usable tick is within bounds, but v4-periphery rounds its token0 liquidity down to 0
+    function test_rangeAtTheLowestUsableTickIsTooSmall() public {
+        int24 start = TickMath.minUsableTick(SPACING) + WIDTH / 2;
+        (ChaserFactory f, PoolId id) = _edgeFactory(start);
+        _createIn(f, id, 1e30, 1e6, start, 0, abi.encodeWithSelector(ChaserFactory.DepositTooSmall.selector));
+    }
+
+    function test_rangePastTheLowestUsableTickIsRefused() public {
+        int24 start = TickMath.minUsableTick(SPACING);
+        (ChaserFactory f, PoolId id) = _edgeFactory(start);
+        _createIn(f, id, 1e30, 1e6, start, 0, abi.encodeWithSelector(ChaserFactory.InvalidParams.selector));
+    }
+
+    function test_rangePastTheHighestUsableTickIsRefused() public {
+        int24 start = TickMath.maxUsableTick(SPACING);
+        (ChaserFactory f, PoolId id) = _edgeFactory(start);
+        _createIn(f, id, 1e6, 1e30, start, 0, abi.encodeWithSelector(ChaserFactory.InvalidParams.selector));
+    }
+
+    function test_depositOfExactlyTheMinimumLiquidityIsAccepted() public {
+        uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
+            TickMath.getSqrtPriceAtTick(_tick()),
+            TickMath.getSqrtPriceAtTick(LOWER),
+            TickMath.getSqrtPriceAtTick(UPPER),
+            10e18,
+            10e18
+        );
+        ChaserFactory.PoolConfig memory p = _config();
+        p.minLiquidity = liquidity;
+        ChaserFactory f = _newFactory(p);
+        _createIn(f, poolId, 10e18, 10e18, _tick(), 0, "");
+    }
+
+    function test_noReserveMakesNoProxyDeposit() public {
+        ChaserFactory.PoolConfig memory p = _config();
+        p.reserveWei = 0;
+        ChaserFactory f = _newFactory(p);
+        vm.expectCall(proxy, abi.encodeWithSelector(ICallbackReserve.depositTo.selector), 0);
+        address v = _createIn(f, poolId, 10e18, 10e18, _tick(), 0, "");
+        assertEq(_reserveOf(v), 0);
+    }
+
+    function test_negativeTicksRoundDownWhenCreating() public {
+        _moveTo(-1337);
+        assertEq(_tick(), -1337);
+        ChaserVault v = ChaserVault(payable(_createIn(factory, poolId, 10e18, 10e18, -1337, 0, "")));
+        assertEq(v.tickLower(), -1380 - WIDTH / 2);
+        assertEq(v.tickUpper(), -1380 + WIDTH / 2);
+
+        _moveTo(-120);
+        assertEq(_tick(), -120);
+        v = ChaserVault(payable(_createIn(factory, poolId, 10e18, 10e18, -120, 0, "")));
+        assertEq(v.tickLower(), -120 - WIDTH / 2);
+        assertEq(v.tickUpper(), -120 + WIDTH / 2);
+    }
+
+    /// Deploys in its own call, so a refused constructor does not end the calling test.
+    function deployFactory(address proxy_, address permit2_, ChaserFactory.PoolConfig[] memory pools)
+        external
+        returns (address)
+    {
+        return address(new ChaserFactory(IPayable(payable(proxy_)), posm, IAllowanceTransfer(permit2_), pools));
+    }
+
     function _expectBadFactory(ChaserFactory.PoolConfig memory p) internal {
-        ChaserFactory.PoolConfig[] memory pools = new ChaserFactory.PoolConfig[](1);
+        _expectBadFactoryWith(proxy, address(permit2), _one(p));
+    }
+
+    function _expectBadFactoryWith(address proxy_, address permit2_, ChaserFactory.PoolConfig[] memory pools) internal {
+        try this.deployFactory(proxy_, permit2_, pools) {
+            fail();
+        } catch (bytes memory err) {
+            assertEq(bytes4(err), ChaserFactory.InvalidParams.selector);
+        }
+    }
+
+    function _one(ChaserFactory.PoolConfig memory p) internal pure returns (ChaserFactory.PoolConfig[] memory pools) {
+        pools = new ChaserFactory.PoolConfig[](1);
         pools[0] = p;
-        vm.expectRevert(ChaserFactory.InvalidParams.selector);
-        new ChaserFactory(IPayable(payable(proxy)), posm, permit2, pools);
+    }
+
+    /// A second pool of the same tokens that starts at `startTick`, with a factory that accepts any liquidity.
+    function _edgeFactory(int24 startTick) internal returns (ChaserFactory f, PoolId id) {
+        PoolKey memory k = PoolKey(key.currency0, key.currency1, 500, SPACING, IHooks(address(0)));
+        manager.initialize(k, TickMath.getSqrtPriceAtTick(startTick));
+        ChaserFactory.PoolConfig memory p = _config();
+        p.key = k;
+        p.minLiquidity = 1;
+        f = _newFactory(p);
+        id = k.toId();
+    }
+
+    /// `owner` creates a vault in `f`; a non-empty `err` is the revert expected instead.
+    function _createIn(
+        ChaserFactory f,
+        PoolId id,
+        uint128 amount0,
+        uint128 amount1,
+        int24 expectedTick,
+        int24 maxSlippage,
+        bytes memory err
+    ) internal returns (address v) {
+        token0.mint(owner, amount0);
+        token1.mint(owner, amount1);
+        uint256 reserve = f.poolConfig(id).reserveWei;
+        vm.deal(owner, reserve);
+        vm.startPrank(owner);
+        token0.approve(address(f), amount0);
+        token1.approve(address(f), amount1);
+        if (err.length > 0) vm.expectRevert(err);
+        v = f.create{value: reserve}(id, amount0, amount1, expectedTick, maxSlippage);
+        vm.stopPrank();
     }
 }
