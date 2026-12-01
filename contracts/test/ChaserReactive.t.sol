@@ -387,6 +387,197 @@ contract ChaserReactiveTest is Test {
         console.log("react gas, 50 vaults crossing the line at once", firstCross);
     }
 
+    function test_publicLimits() public view {
+        assertEq(rc.MAX_TRIGGER_TICKS(), 200_000);
+        assertEq(rc.MIN_CALLBACK_GAS(), 300_000);
+        assertEq(rc.MAX_CALLBACK_GAS(), 3_000_000);
+        assertEq(rc.MIN_PENDING_TIMEOUT(), 60);
+        assertEq(rc.MIN_CONFIRM_SECONDS(), 30);
+        assertEq(rc.MAX_WINDOW_SECONDS(), 1 days);
+        assertEq(rc.MAX_VAULTS_LIMIT(), 50);
+    }
+
+    /// Every combination of in-bounds and out-of-bounds parameters, including the exact limits, which are accepted.
+    function testFuzz_constructorRefusesExactlyTheOutOfBoundsParams(
+        bool zeroManager,
+        uint8 gasPick,
+        uint8 timeoutPick,
+        uint8 confirmPick,
+        uint8 vaultsPick
+    ) public {
+        uint64[4] memory gasValues = [uint64(299_999), 300_000, 3_000_000, 3_000_001];
+        uint256[4] memory timeoutValues = [uint256(59), 60, 1 days, 1 days + 1];
+        uint256[4] memory confirmValues = [uint256(29), 30, 1 days, 1 days + 1];
+        uint256[4] memory vaultValues = [uint256(0), 1, 50, 51];
+        uint64 gas = gasValues[gasPick % 4];
+        uint256 timeout = timeoutValues[timeoutPick % 4];
+        uint256 confirm = confirmValues[confirmPick % 4];
+        uint256 vaults = vaultValues[vaultsPick % 4];
+        bool bad = zeroManager || gas < 300_000 || gas > 3_000_000 || timeout < 60 || timeout > 1 days || confirm < 30
+            || confirm > 1 days || vaults == 0 || vaults > 50;
+        address manager = zeroManager ? address(0) : POOL_MANAGER;
+        if (bad) vm.expectRevert(ChaserReactive.InvalidParams.selector);
+        ChaserReactive fresh = new ChaserReactive(CHAIN, manager, POOL_ID, gas, timeout, confirm, vaults);
+        if (!bad) {
+            assertEq(fresh.callbackGasLimit(), gas);
+            assertEq(fresh.pendingTimeout(), timeout);
+            assertEq(fresh.confirmSeconds(), confirm);
+            assertEq(fresh.maxVaults(), vaults);
+        }
+    }
+
+    function test_strangerWithAHighAddressIsRefused() public {
+        vm.prank(address(type(uint160).max));
+        vm.expectRevert(ChaserReactive.NotOwner.selector);
+        rc.forget(vault);
+    }
+
+    function test_freshContractWatchesNothing() public {
+        ChaserReactive fresh = _newRc(MAX_VAULTS);
+        assertEq(fresh.activeVaults().length, 0);
+        assertEq(fresh.factory(), address(0));
+        assertFalse(fresh.swapsSubscribed());
+    }
+
+    // before setFactory, a log claiming to come from address zero is not a factory event
+    function test_noFactoryMeansNoVaults() public {
+        ChaserReactive fresh = _newRc(MAX_VAULTS);
+        IReactive.LogRecord memory log_ = _created(makeAddr("x"), -480, 480);
+        log_.contractAddress = address(0);
+        _reactOn(fresh, log_);
+        assertEq(fresh.activeVaults().length, 0);
+    }
+
+    function test_ignoresLogsAroundTheExpectedValues() public {
+        IReactive.LogRecord memory log_ = _swap(5000);
+        log_.chainId = CHAIN - 1;
+        _react(log_);
+        log_ = _swap(5000);
+        log_.topic1 = uint256(POOL_ID) - 1;
+        _react(log_);
+        log_ = _swap(5000);
+        log_.topic0 = rc.SWAP_TOPIC() - 1;
+        _react(log_);
+        log_ = _swap(5000);
+        log_.topic0 = rc.SWAP_TOPIC() + 1;
+        _react(log_);
+        assertEq(rc.watchOf(vault).beyondSince, 0);
+
+        log_ = _created(makeAddr("x"), -480, 480);
+        log_.contractAddress = address(type(uint160).max);
+        _react(log_);
+        log_ = _created(makeAddr("y"), -480, 480);
+        log_.topic1 = uint256(POOL_ID) - 1;
+        _react(log_);
+        assertEq(rc.activeVaults().length, 1);
+
+        // a factory event about our vault with an unknown topic changes nothing
+        uint256[3] memory known = [rc.VAULT_MOVED_TOPIC(), rc.VAULT_PAUSED_TOPIC(), rc.VAULT_CLOSED_TOPIC()];
+        for (uint256 i; i < 3; i++) {
+            for (uint256 side; side < 2; side++) {
+                log_ = _fromFactory(vault, "");
+                log_.topic0 = side == 0 ? known[i] - 1 : known[i] + 1;
+                log_.data = abi.encode(uint256(1), uint256(1));
+                _react(log_);
+            }
+        }
+        ChaserReactive.Watch memory w = rc.watchOf(vault);
+        assertEq(w.tickLower, -480);
+        assertEq(w.tickUpper, 480);
+        assertFalse(w.paused);
+        assertEq(rc.activeVaults().length, 1);
+    }
+
+    function test_pausedContractIgnoresOtherPoolLogs() public {
+        rc.pause();
+        IReactive.LogRecord memory log_ = _swap(5000);
+        log_.topic1 = uint256(POOL_ID) + 1;
+        _react(log_);
+        _react(_swap(5000));
+        assertEq(rc.watchOf(vault).beyondSince, 0);
+    }
+
+    function test_vaultPauseClearsAPendingRequest() public {
+        _confirm(5000);
+        assertTrue(rc.watchOf(vault).pending);
+        vm.expectEmit(address(rc));
+        emit ChaserReactive.VaultPaused(vault, true);
+        _react(_paused(vault, true));
+        ChaserReactive.Watch memory w = rc.watchOf(vault);
+        assertFalse(w.pending);
+        assertEq(w.beyondSince, 0);
+    }
+
+    function test_requestIsRepeatedAfterTheTimeout() public {
+        _confirm(5000);
+        uint256 asked = block.timestamp;
+        vm.warp(asked + TIMEOUT + 1);
+        _react(_swap(5000));
+        assertEq(system.callbackCount(), 2);
+    }
+
+    function test_rangeWidthLimits() public {
+        // reversed range
+        _react(_created(makeAddr("reversed"), 480, -480));
+        // widest accepted, then one tick wider
+        address widest = makeAddr("widest");
+        _react(_created(widest, 0, 200_000));
+        _react(_created(makeAddr("tooWide"), 0, 200_001));
+        address[] memory active = rc.activeVaults();
+        assertEq(active.length, 2);
+        assertEq(active[1], widest);
+    }
+
+    function test_fullContractIgnoresInvalidRangesToo() public {
+        ChaserReactive one = _newRc(1);
+        one.setFactory(factory);
+        _reactOn(one, _created(makeAddr("a"), -480, 480));
+        _reactOn(one, _created(makeAddr("flat"), 480, 480));
+        _reactOn(one, _created(makeAddr("wide"), 0, 200_001));
+        assertEq(one.activeVaults().length, 1);
+    }
+
+    function test_unregisterFromTheMiddleKeepsEveryOtherVault() public {
+        address a = makeAddr("a");
+        address b = makeAddr("b");
+        address c = makeAddr("c");
+        _react(_created(a, -480, 480));
+        _react(_created(b, -480, 480));
+        _react(_created(c, -480, 480));
+        // [vault, a, b, c]: closing a moves c into its place
+        vm.expectEmit(address(rc));
+        emit ChaserReactive.VaultClosed(a);
+        _react(_withdrawn(a));
+        address[] memory active = rc.activeVaults();
+        assertEq(active.length, 3);
+        assertEq(active[0], vault);
+        assertEq(active[1], c);
+        assertEq(active[2], b);
+        assertEq(rc.watchOf(c).slot, 2);
+        assertEq(rc.watchOf(b).slot, 3);
+        // [vault, c, b]: closing the last one
+        _react(_withdrawn(b));
+        active = rc.activeVaults();
+        assertEq(active.length, 2);
+        assertEq(active[0], vault);
+        assertEq(active[1], c);
+        assertEq(rc.watchOf(vault).slot, 1);
+        assertEq(rc.watchOf(c).slot, 2);
+    }
+
+    function test_pauseAndResumeWithoutVaultsNeverTouchTheSwaps() public {
+        ChaserReactive fresh = _newRc(MAX_VAULTS);
+        fresh.setFactory(factory);
+        uint256 subs = system.subscribeCount();
+        uint256 unsubs = system.unsubscribeCount();
+        fresh.pause();
+        assertFalse(fresh.swapsSubscribed());
+        fresh.resume();
+        assertFalse(fresh.swapsSubscribed());
+        assertEq(system.subscribeCount(), subs);
+        assertEq(system.unsubscribeCount(), unsubs);
+    }
+
     function _gasOf(ChaserReactive target, IReactive.LogRecord memory log_) internal returns (uint256 used) {
         vm.prank(SYSTEM);
         uint256 before = gasleft();
