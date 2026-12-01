@@ -1,0 +1,27 @@
+{
+  "name": "Base",
+  "chainId": 8453,
+  "testnet": false,
+  "rpcUrl": "https://mainnet.base.org",
+  "explorer": "https://basescan.org",
+  "uniswap": {
+    "poolManager": "0x498581ff718922c3f8e6a244956af099b2652b2b",
+    "positionManager": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "stateView": "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
+    "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+  },
+  "reactive": {
+    "chainId": 1597,
+    "rpcUrl": "https://mainnet-rpc.rnk.dev/",
+    "explorer": "https://reactscan.net",
+    "systemContract": "0x8888888888888888888888888888888888888888",
+    "callbackProxy": "0xCc780DdE33f56f55dE778D42c930959374a4a068"
+  },
+  "chaser": {
+    "factory": null,
+    "reactive": null,
+    "demoVaults": [],
+    "pool": null,
+    "params": null
+  }
+}
