@@ -8,6 +8,10 @@ import {
   explorerAddressUrl,
   safeExternalUrl,
 } from "../src/lib/security.ts";
+import {
+  assertSafePublicUrl,
+  sanitizeNetwork,
+} from "../scripts/sync-config.mjs";
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(testsDir, "..");
@@ -65,7 +69,10 @@ test("buildCspHeader enforces strict prod nonce CSP and dedicated SVG CSP", () =
   assert.match(prodHtml, /upgrade-insecure-requests/);
 
   const svgCsp = buildCspHeader({ pathname: "/brand/chaser-mark.svg", nonce: "abc", isDev: false });
-  assert.equal(svgCsp, "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none';");
+  assert.equal(
+    svgCsp,
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';"
+  );
 });
 
 test("proxy matcher has no prefetch bypass and generated networks omit gate1 and proof.json", () => {
@@ -75,10 +82,26 @@ test("proxy matcher has no prefetch bypass and generated networks omit gate1 and
   assert.doesNotMatch(proxySrc, /favicon\.ico/);
 
   const generatedNetworksPath = path.join(webDir, "src", "generated", "networks.json");
+  const generatedProofPath = path.join(webDir, "src", "generated", "proof.json");
   assert.equal(existsSync(generatedNetworksPath), true);
+  assert.equal(existsSync(generatedProofPath), false, "stale proof.json must not exist");
+  const allowedParamKeys = [
+    "callbackGasLimit", "callbackReserveWei", "confirmSeconds", "cooldownSeconds",
+    "fee", "maxDeviationTicks", "maxVaults", "minLiquidity",
+    "pendingTimeoutSeconds", "reactiveFundingWei", "tickSpacing", "widthTicks",
+  ];
   const generated = JSON.parse(readFileSync(generatedNetworksPath, "utf8"));
-  for (const [key, net] of Object.entries(generated)) {
+  const entries = Object.entries(generated);
+  assert.ok(entries.length > 0, "at least one active network must be synced");
+  for (const [key, net] of entries) {
+    assert.ok(net.chaser?.factory, `${key} must be an active deployed network`);
     assert.equal("gate1" in (net.chaser ?? {}), false, `${key} must not expose gate1`);
+    for (const addr of net.chaser?.demoVaults ?? []) {
+      assert.match(addr, /^0x[a-fA-F0-9]{40}$/, `${key} demoVault must be a valid address`);
+    }
+    if (net.chaser?.params) {
+      assert.deepEqual(Object.keys(net.chaser.params).sort(), allowedParamKeys);
+    }
     for (const url of [net.rpcUrl, net.explorer, net.reactive?.rpcUrl, net.reactive?.explorer]) {
       if (!url) continue;
       const parsed = new URL(url);
@@ -86,6 +109,29 @@ test("proxy matcher has no prefetch bypass and generated networks omit gate1 and
       assert.equal(parsed.username, "");
       assert.equal(parsed.password, "");
       assert.equal(parsed.search, "");
+      assert.equal(parsed.hash, "");
     }
   }
+});
+
+test("sync-config refuses unsafe public URLs, strips extra params/gate1, and validates demoVaults", () => {
+  assert.throws(() => assertSafePublicUrl("http://rpc.example", "rpc", { required: true }));
+  assert.throws(() => assertSafePublicUrl("https://user:pass@rpc.example", "rpc"));
+  assert.throws(() => assertSafePublicUrl("https://rpc.example/?key=secret", "rpc"));
+  assert.throws(() => assertSafePublicUrl("https://rpc.example/#frag", "rpc"));
+  assert.throws(() => assertSafePublicUrl("https://rpc.example/\nX: 1", "rpc"));
+  assert.throws(() => assertSafePublicUrl(null, "rpc", { required: true }));
+  assert.equal(assertSafePublicUrl(null, "opt"), null);
+
+  const raw = JSON.parse(
+    readFileSync(path.resolve(webDir, "..", "config", "networks", "unichain-sepolia.json"), "utf8")
+  );
+  raw.chaser.params.leakedSecret = "nope";
+  const cleaned = sanitizeNetwork(raw, "test");
+  assert.equal("gate1" in cleaned.chaser, false);
+  assert.equal("leakedSecret" in cleaned.chaser.params, false);
+
+  const badVault = structuredClone(raw);
+  badVault.chaser.demoVaults = ["javascript:alert(1)"];
+  assert.throws(() => sanitizeNetwork(badVault, "bad-vault"));
 });

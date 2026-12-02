@@ -50,7 +50,7 @@ export function buildCspHeader(params: {
   isDev: boolean;
 }): string {
   if (params.pathname.toLowerCase().endsWith(".svg")) {
-    return "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none';";
+    return "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';";
   }
 
   const directives = [
