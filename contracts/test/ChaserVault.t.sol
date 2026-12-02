@@ -8,6 +8,7 @@ import {IHooks} from "v4-core/interfaces/IHooks.sol";
 import {PoolKey} from "v4-core/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "v4-core/types/PoolId.sol";
 import {Currency} from "v4-core/types/Currency.sol";
+import {TickMath} from "v4-core/libraries/TickMath.sol";
 import {IERC721} from "forge-std/interfaces/IERC721.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {IReactive} from "reactive-lib/interfaces/IReactive.sol";
@@ -20,6 +21,9 @@ import {ForkBase} from "./utils/ForkBase.sol";
 /// Runs against the official Uniswap v4 contracts on a pinned Unichain Sepolia fork; the vault is made by the factory.
 contract ChaserVaultForkTest is ForkBase {
     using PoolIdLibrary for PoolKey;
+
+    bytes4 internal constant TRANSFER = bytes4(keccak256("transfer(address,uint256)"));
+    uint256 internal constant DONATION_DUST = 10;
 
     ChaserVault internal vault;
 
@@ -229,13 +233,14 @@ contract ChaserVaultForkTest is ForkBase {
     function test_rejectsHookedPoolsAndTokensWithoutCode() public {
         PoolKey memory hooked = key;
         hooked.hooks = IHooks(address(0xB00C));
-        vm.expectRevert(ChaserVault.InvalidParams.selector);
-        new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, hooked, owner, DEVIATION, COOLDOWN);
+        _expectBadVault(hooked, owner, DEVIATION, COOLDOWN);
 
         PoolKey memory noCode = key;
         noCode.currency1 = Currency.wrap(address(0xDEAD));
-        vm.expectRevert(ChaserVault.InvalidParams.selector);
-        new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, noCode, owner, DEVIATION, COOLDOWN);
+        _expectBadVault(noCode, owner, DEVIATION, COOLDOWN);
+        noCode = key;
+        noCode.currency0 = Currency.wrap(address(0xDEAD));
+        _expectBadVault(noCode, owner, DEVIATION, COOLDOWN);
     }
 
     // A1: a price pushed after the reactive contract confirmed its tick does not move the position
@@ -319,24 +324,31 @@ contract ChaserVaultForkTest is ForkBase {
     // A4: a huge donation of the held token does not block moves; the excess stays and leaves with withdraw
     function test_hugeDonationDoesNotBlockMoves() public {
         _moveTo(UPPER + WIDTH + 300);
-        uint256 donation = uint256(type(uint128).max) + 1;
+        // its low bits overlap what the position returns, so only a true difference finds the returned amount
+        uint256 donation = uint256(type(uint128).max) + 12_345;
         token1.mint(address(vault), donation);
         uint256 id = vault.tokenId();
         _rebalance();
         assertTrue(vault.tokenId() != id);
         assertGe(token1.balanceOf(address(vault)), donation);
+        assertLe(token1.balanceOf(address(vault)) - donation, DONATION_DUST);
     }
 
     // A6: parameters out of bounds are refused
     function test_constructorBounds() public {
-        vm.expectRevert(ChaserVault.InvalidParams.selector);
-        new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, key, owner, 0, COOLDOWN);
-        vm.expectRevert(ChaserVault.InvalidParams.selector);
-        new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, key, owner, 200_001, COOLDOWN);
-        vm.expectRevert(ChaserVault.InvalidParams.selector);
-        new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, key, owner, DEVIATION, 30 days + 1);
-        vm.expectRevert(ChaserVault.InvalidParams.selector);
-        new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, key, address(0), DEVIATION, COOLDOWN);
+        _expectBadVault(key, owner, 0, COOLDOWN);
+        _expectBadVault(key, owner, -1, COOLDOWN);
+        _expectBadVault(key, owner, 200_001, COOLDOWN);
+        _expectBadVault(key, owner, DEVIATION, 30 days + 1);
+        _expectBadVault(key, address(0), DEVIATION, COOLDOWN);
+        // both bad at once
+        _expectBadVault(key, owner, 200_001, 30 days + 1);
+    }
+
+    function test_constructorAcceptsTheLimits() public {
+        ChaserVault v = new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, key, owner, 200_000, 30 days);
+        assertEq(v.maxDeviationTicks(), 200_000);
+        assertEq(v.cooldownSeconds(), 30 days);
     }
 
     // D4: a price tolerance wider than the range is refused when the position opens
@@ -393,6 +405,283 @@ contract ChaserVaultForkTest is ForkBase {
         v.withdraw(address(refuser));
         assertEq(token1.balanceOf(address(refuser)), 3e18);
         assertEq(address(v).balance, 1);
+    }
+
+    // a caller above the owner's address or below the factory's is still a stranger
+    function test_strangersOnEitherSideOfAnAllowedAddressAreRefused() public {
+        vm.prank(address(type(uint160).max));
+        vm.expectRevert(ChaserVault.NotOwner.selector);
+        vault.withdraw(owner);
+        vm.prank(address(1));
+        vm.expectRevert(ChaserVault.NotFactory.selector);
+        vault.open(LOWER, UPPER, 1, 0, 0);
+    }
+
+    function test_openRefusesBadRanges() public {
+        ChaserVault v = _bareVault(key);
+        _expectBadOpen(v, 0, 0, 1);
+        _expectBadOpen(v, 1, WIDTH, 1);
+        _expectBadOpen(v, -61, 900, 1);
+        _expectBadOpen(v, -900, 61, 1);
+        _expectBadOpen(v, -900, -59, 1);
+        // an unaligned upper tick together with a lower tick past the usable range
+        _expectBadOpen(v, -887_280, -887_280 + 961, 1);
+        int24 minTick = TickMath.minUsableTick(SPACING);
+        int24 maxTick = TickMath.maxUsableTick(SPACING);
+        _expectBadOpen(v, minTick - SPACING, minTick - SPACING + WIDTH, 1);
+        _expectBadOpen(v, maxTick + SPACING - WIDTH, maxTick + SPACING, 1);
+        _expectBadOpen(v, LOWER, UPPER, 0);
+    }
+
+    function test_openAcceptsTheEdges() public {
+        // a range exactly as wide as the price tolerance
+        _openFunded(_bareVault(key), -DEVIATION / 2, DEVIATION / 2);
+        int24 minTick = TickMath.minUsableTick(SPACING);
+        int24 maxTick = TickMath.maxUsableTick(SPACING);
+        _openFunded(_bareVault(key), minTick, minTick + WIDTH);
+        _openFunded(_bareVault(key), maxTick - WIDTH, maxTick);
+    }
+
+    function test_openAcceptsTheWidestRangeOnly() public {
+        PoolKey memory fine = PoolKey(key.currency0, key.currency1, 3000, 10, IHooks(address(0)));
+        manager.initialize(fine, TickMath.getSqrtPriceAtTick(0));
+        ChaserVault v = _bareVault(fine);
+        _expectBadOpen(v, -100_000, 100_010, 1);
+        _openFunded(v, -100_000, 100_000);
+    }
+
+    function test_unopenedVaultSkipsAsNoPosition() public {
+        ChaserVault v = _bareVault(key);
+        int24 tick = _tick();
+        vm.expectEmit(address(v));
+        emit ChaserVault.RebalanceSkipped(ChaserVault.Skip.NoPosition, tick);
+        vm.prank(proxy);
+        v.rebalance(rc, tick);
+    }
+
+    function test_cooldownHoldsUntilItsLastSecond() public {
+        vm.warp(vm.getBlockTimestamp() + 4);
+        uint256 movedAt = vm.getBlockTimestamp();
+        // a move time that shares bits with the cooldown, so only a true sum gives the end of the wait
+        assertTrue(movedAt & COOLDOWN != 0);
+        _moveTo(UPPER + WIDTH + 300);
+        _rebalance();
+        _moveTo(vault.tickUpper() + WIDTH + 300);
+        uint256 id = vault.tokenId();
+        vm.warp(movedAt + COOLDOWN - 1);
+        vm.expectEmit(address(vault));
+        emit ChaserVault.RebalanceSkipped(ChaserVault.Skip.CoolingDown, _tick());
+        _rebalance();
+        assertEq(vault.tokenId(), id);
+        vm.warp(movedAt + COOLDOWN);
+        _rebalance();
+        assertTrue(vault.tokenId() != id);
+    }
+
+    function test_pauseSpacingHoldsUntilItsLastSecond() public {
+        uint256 interval = vault.MIN_PAUSE_INTERVAL();
+        vm.startPrank(owner);
+        vault.setPaused(true);
+        uint256 changedAt = vault.lastPauseChangeAt();
+        assertTrue(changedAt & interval != 0);
+        vm.warp(changedAt + interval - 1);
+        vm.expectRevert(ChaserVault.PauseTooSoon.selector);
+        vault.setPaused(false);
+        vm.warp(changedAt + interval + 1);
+        vault.setPaused(false);
+        assertFalse(vault.paused());
+        vm.stopPrank();
+    }
+
+    function test_firstPauseNeedsNoWait() public {
+        vm.warp(100);
+        vm.prank(owner);
+        vault.setPaused(true);
+        assertTrue(vault.paused());
+    }
+
+    function test_settingTheCurrentPauseValueDoesNothing() public {
+        vm.recordLogs();
+        vm.prank(owner);
+        vault.setPaused(false);
+        assertEq(vm.getRecordedLogs().length, 0);
+        assertEq(vault.lastPauseChangeAt(), 0);
+    }
+
+    function test_deviationBelowWithinToleranceMoves() public {
+        _moveTo(UPPER + WIDTH + 300);
+        int24 tick = _tick();
+        uint256 id = vault.tokenId();
+        _rebalanceObserved(tick - DEVIATION);
+        assertTrue(vault.tokenId() != id);
+    }
+
+    function test_deviationAboveIsInclusive() public {
+        _moveTo(UPPER + WIDTH + 300);
+        int24 tick = _tick();
+        uint256 id = vault.tokenId();
+        vm.expectEmit(address(vault));
+        emit ChaserVault.RebalanceSkipped(ChaserVault.Skip.Deviation, tick);
+        _rebalanceObserved(tick + DEVIATION + 1);
+        assertEq(vault.tokenId(), id);
+        _rebalanceObserved(tick + DEVIATION);
+        assertTrue(vault.tokenId() != id);
+    }
+
+    function test_movesExactlyOnTheUpperLine() public {
+        _moveTo(UPPER + WIDTH);
+        assertEq(_tick(), UPPER + WIDTH);
+        uint256 id = vault.tokenId();
+        _rebalance();
+        assertTrue(vault.tokenId() != id);
+    }
+
+    function test_holdsExactlyOnTheLowerLine() public {
+        _moveTo(LOWER - WIDTH);
+        assertEq(_tick(), LOWER - WIDTH);
+        uint256 id = vault.tokenId();
+        vm.expectEmit(address(vault));
+        emit ChaserVault.RebalanceSkipped(ChaserVault.Skip.InsideTrigger, LOWER - WIDTH);
+        _rebalance();
+        assertEq(vault.tokenId(), id);
+    }
+
+    function test_farMoveUpLandsJustBelowThePrice() public {
+        _moveTo(UPPER + 2 * WIDTH + 337);
+        assertEq(_tick(), 2737);
+        _rebalance();
+        assertEq(vault.tickUpper(), 2700);
+        assertEq(vault.tickLower(), 2700 - WIDTH);
+    }
+
+    function test_farMoveDownLandsJustAboveThePrice() public {
+        _moveTo(LOWER - 2 * WIDTH - 337);
+        assertEq(_tick(), -2737);
+        _rebalance();
+        assertEq(vault.tickLower(), -2700);
+        assertEq(vault.tickUpper(), -2700 + WIDTH);
+    }
+
+    function test_moveUpMayEndAtTheHighestUsableTick() public {
+        _moveTo(887_250);
+        assertEq(_tick(), 887_250);
+        _rebalance();
+        assertEq(vault.tickUpper(), TickMath.maxUsableTick(SPACING));
+        assertEq(vault.tickLower(), TickMath.maxUsableTick(SPACING) - WIDTH);
+    }
+
+    // near the lowest usable tick v4-periphery's getLiquidityForAmount0 rounds the new liquidity down to 0, so the
+    // move reverts and the position stays
+    function test_moveDownToTheLowestUsableTickHasNothingToMove() public {
+        _moveTo(-887_250);
+        assertEq(_tick(), -887_250);
+        vm.prank(proxy);
+        vm.expectRevert(ChaserVault.NothingToMove.selector);
+        vault.rebalance(rc, -887_250);
+    }
+
+    function test_aPositionTooSmallToMoveReverts() public {
+        ChaserVault v = _bareVault(key);
+        token0.mint(address(v), 10);
+        token1.mint(address(v), 10);
+        v.open(LOWER, UPPER, 1, 10, 10);
+        _moveTo(UPPER + WIDTH + 300);
+        int24 tick = _tick();
+        vm.prank(proxy);
+        vm.expectRevert(ChaserVault.NothingToMove.selector);
+        v.rebalance(rc, tick);
+    }
+
+    function test_withdrawReportsWhatItSent() public {
+        vm.deal(address(vault), 1 ether);
+        address to = makeAddr("coldWallet");
+        vm.recordLogs();
+        vm.prank(owner);
+        vault.withdraw(to);
+        (uint256 amount0, uint256 amount1, uint256 amountNative) = _withdrawn(vm.getRecordedLogs());
+        assertEq(amount0, token0.balanceOf(to));
+        assertEq(amount1, token1.balanceOf(to));
+        assertEq(amountNative, 1 ether);
+        assertEq(to.balance, 1 ether);
+    }
+
+    function test_withdrawReportsNoNativeWhenTheReceiverRefusesIt() public {
+        vm.deal(address(vault), 1 ether);
+        RefusesNative to = new RefusesNative();
+        vm.recordLogs();
+        vm.prank(owner);
+        vault.withdraw(address(to));
+        (,, uint256 amountNative) = _withdrawn(vm.getRecordedLogs());
+        assertEq(amountNative, 0);
+        assertEq(address(vault).balance, 1 ether);
+    }
+
+    function test_withdrawAfterATrendUpMakesNoEmptyCalls() public {
+        RefusesNative to = new RefusesNative();
+        _moveTo(UPPER + WIDTH + 300);
+        vm.expectCall(address(to), "", 0);
+        vm.expectCall(address(token0), abi.encodeWithSelector(TRANSFER, address(to)), 0);
+        vm.prank(owner);
+        vault.withdraw(address(to));
+        assertGt(token1.balanceOf(address(to)), 0);
+    }
+
+    function test_withdrawAfterATrendDownMakesNoEmptyCalls() public {
+        RefusesNative to = new RefusesNative();
+        _moveTo(LOWER - WIDTH - 300);
+        vm.expectCall(address(token1), abi.encodeWithSelector(TRANSFER, address(to)), 0);
+        vm.prank(owner);
+        vault.withdraw(address(to));
+        assertGt(token0.balanceOf(address(to)), 0);
+    }
+
+    /// Deploys in its own call, so a refused constructor does not end the calling test.
+    function deployVault(PoolKey memory k, address owner_, int24 deviation, uint256 cooldown)
+        external
+        returns (address)
+    {
+        return address(new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, k, owner_, deviation, cooldown));
+    }
+
+    function _expectBadVault(PoolKey memory k, address owner_, int24 deviation, uint256 cooldown) internal {
+        try this.deployVault(k, owner_, deviation, cooldown) {
+            fail();
+        } catch (bytes memory err) {
+            assertEq(bytes4(err), ChaserVault.InvalidParams.selector);
+        }
+    }
+
+    /// A vault deployed here, so this contract is its factory and may open it.
+    function _bareVault(PoolKey memory k) internal returns (ChaserVault) {
+        return new ChaserVault(IPayable(payable(proxy)), rc, posm, permit2, k, owner, DEVIATION, COOLDOWN);
+    }
+
+    function _expectBadOpen(ChaserVault v, int24 lower, int24 upper, uint128 liquidity) internal {
+        vm.expectRevert(ChaserVault.InvalidParams.selector);
+        v.open(lower, upper, liquidity, 0, 0);
+    }
+
+    function _openFunded(ChaserVault v, int24 lower, int24 upper) internal {
+        token0.mint(address(v), 1e18);
+        token1.mint(address(v), 1e18);
+        v.open(lower, upper, 1e15, 1e18, 1e18);
+        assertEq(v.tickLower(), lower);
+        assertEq(v.tickUpper(), upper);
+    }
+
+    function _withdrawn(Vm.Log[] memory logs)
+        internal
+        view
+        returns (uint256 amount0, uint256 amount1, uint256 amountNative)
+    {
+        bytes32 topic = keccak256("Withdrawn(uint256,uint256,uint256)");
+        bool found;
+        for (uint256 i; i < logs.length; i++) {
+            if (logs[i].emitter != address(vault) || logs[i].topics[0] != topic) continue;
+            (amount0, amount1, amountNative) = abi.decode(logs[i].data, (uint256, uint256, uint256));
+            found = true;
+        }
+        assertTrue(found);
     }
 
     function _forward(ChaserReactive reactive, Vm.Log[] memory logs) internal {
