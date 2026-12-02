@@ -3,16 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "sync-config": "node scripts/sync-config.mjs",
+    "predev": "node scripts/sync-config.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-config.mjs",
     "build": "next build",
     "start": "next start",
+    "prelint": "node scripts/sync-config.mjs",
     "lint": "eslint",
+    "pretypecheck": "node scripts/sync-config.mjs",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "clsx": "2.1.1",
+    "lucide-react": "1.84.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tailwind-merge": "3.7.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
