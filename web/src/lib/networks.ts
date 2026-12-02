@@ -1,4 +1,7 @@
 import rawNetworks from "@/generated/networks.json";
+import { explorerAddressUrl, safeExternalUrl } from "@/lib/security";
+
+export { explorerAddressUrl, safeExternalUrl };
 
 export interface ChaserParams {
   fee: number;
@@ -68,31 +71,6 @@ export function getMainnetConfig(): NetworkConfig | null {
   return null;
 }
 
-export function safeExternalUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function explorerAddressUrl(
-  explorerBase: string | null | undefined,
-  address: string | null | undefined
-): string | null {
-  if (!explorerBase || !address || !/^0x[a-fA-F0-9]{40}$/.test(address)) {
-    return null;
-  }
-  const base = safeExternalUrl(explorerBase);
-  if (!base) return null;
-  return `${base.replace(/\/+$/, "")}/address/${address}`;
-}
-
 export function shortenAddress(address: string): string {
   if (address.length < 12) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -115,5 +93,5 @@ export function formatRangeHalfPercent(widthTicks: number): string {
 }
 
 export function getAppLaunchUrl(): string | null {
-  return safeExternalUrl(process.env.NEXT_PUBLIC_APP_URL);
+  return safeExternalUrl(process.env.APP_URL);
 }
