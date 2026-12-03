@@ -464,6 +464,17 @@ export function PortfolioTab({
         </div>
       )}
 
+      {isConnected && state.historyScan.scanning && (
+        <p
+          className="px-4 lg:px-6 py-2 text-xs"
+          style={{ color: "var(--muted)", borderBottom: "1px solid var(--border-soft)" }}
+          role="status"
+        >
+          Scanning older blocks for your vaults ({Math.floor(state.historyScan.progress * 100)}%). A vault created
+          a while ago may appear in a moment.
+        </p>
+      )}
+
       {/* Flat Vault Rows */}
       {!isConnected ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center text-xs">

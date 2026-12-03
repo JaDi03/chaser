@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Address } from "viem";
+import { formatLog, numberToHex, parseEventLogs, toEventSelector, type Address } from "viem";
 import { useConnection } from "wagmi";
 import {
   CHASER_FACTORY_ABI,
@@ -13,6 +13,19 @@ import {
   STATE_VIEW_ABI,
 } from "@/lib/abis";
 import { formatChaserError } from "@/lib/errors";
+import { getChartHistory } from "@/lib/history";
+import {
+  applyPoll,
+  createLogSyncState,
+  fetchContiguous,
+  loadLogCache,
+  planPoll,
+  saveLogCache,
+  tailProgress,
+  type BlockRange,
+  type LogSyncState,
+  type SyncLimits,
+} from "@/lib/log-sync";
 import type { NetworkConfig } from "@/lib/networks";
 import {
   computeUncollectedFees,
@@ -112,13 +125,36 @@ export interface ChaserLiveState {
   vaults: LiveVaultData[];
   priceHistory: PricePoint[];
   recentMoves: VaultMoveRecord[];
+  // older blocks still being read behind the newest ones; progress from 0 to 1
+  historyScan: { scanning: boolean; progress: number };
 }
 
 const POLL_INTERVAL_MS = 15_000;
 const LOG_WINDOW_BLOCKS = 900n;
-const INITIAL_SWAP_CHUNKS = 12;
-const INITIAL_MOVE_CHUNKS = 16;
-const MAX_HISTORY_POINTS = 600;
+const INITIAL_LOG_RANGES = 16;
+const MAX_OTHER_VAULTS = 40;
+const LOG_CONCURRENCY = 4;
+const LOG_SYNC_LIMITS: SyncLimits = {
+  headRanges: INITIAL_LOG_RANGES,
+  maxRanges: 16,
+  minWindowBlocks: 100n,
+  failuresBeforeSplit: 3,
+  retryBaseMs: 15_000,
+  retryMaxMs: 120_000,
+};
+const LOG_EVENTS_ABI = [POOL_MANAGER_SWAP_EVENT, CHASER_FACTORY_ABI[5], CHASER_FACTORY_ABI[6]] as const;
+const SWAP_TOPIC = toEventSelector(POOL_MANAGER_SWAP_EVENT);
+const CREATED_TOPIC = toEventSelector(CHASER_FACTORY_ABI[5]);
+const MOVED_TOPIC = toEventSelector(CHASER_FACTORY_ABI[6]);
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+const MAX_HISTORY_POINTS = 5000;
 
 export function useChaserData(network: NetworkConfig) {
   const connection = useConnection();
@@ -139,6 +175,16 @@ export function useChaserData(network: NetworkConfig) {
   const [sessionVaults, setSessionVaults] = useState<Address[]>([]);
   const historyRef = useRef<PricePoint[]>([]);
   const movesRef = useRef<VaultMoveRecord[]>([]);
+  // which blocks are already read (newest first, then the gap behind); null until the first load
+  const syncRef = useRef<LogSyncState | null>(null);
+  // closed vaults never change again, so they are read once
+  const closedVaultsRef = useRef(new Map<string, LiveVaultData>());
+  // bumped on network change so a fetch started for the old network never writes
+  const generationRef = useRef(0);
+  // every vault the factory created for this pool, keyed by lowercase address, from the index and live logs
+  const createdVaultsRef = useRef(new Map<string, { vault: Address; owner: Address }>());
+  const chartHistory = useMemo(() => getChartHistory(network), [network]);
+
 
   const pool = network.chaser.pool;
   const params = network.chaser.params;
@@ -183,6 +229,7 @@ export function useChaserData(network: NetworkConfig) {
     vaults: [],
     priceHistory: [],
     recentMoves: [],
+    historyScan: { scanning: false, progress: 1 },
   }));
 
   const registerSessionVault = useCallback((vaultAddress: Address) => {
@@ -195,6 +242,16 @@ export function useChaserData(network: NetworkConfig) {
 
   const inFlightRef = useRef(false);
 
+  useEffect(() => {
+    generationRef.current += 1;
+    inFlightRef.current = false;
+    historyRef.current = [];
+    movesRef.current = [];
+    syncRef.current = null;
+    createdVaultsRef.current = new Map();
+    closedVaultsRef.current = new Map();
+  }, [network]);
+
   const fetchAll = useCallback(
     async (isInitial = false) => {
       if (inFlightRef.current) return;
@@ -203,6 +260,8 @@ export function useChaserData(network: NetworkConfig) {
       }
 
       inFlightRef.current = true;
+      const generation = generationRef.current;
+      const stale = () => generation !== generationRef.current;
       setState((prev) => ({
         ...prev,
         loading: isInitial ? true : prev.loading,
@@ -430,54 +489,129 @@ export function useChaserData(network: NetworkConfig) {
             ? (reactiveResults[3].value as bigint)
             : null;
 
-        // 2. Discover unique vault addresses (Reactive active + demoVaults + session vaults)
-        const vaultMap = new Map<string, Address>();
-        for (const addr of sessionVaults) {
-          vaultMap.set(addr.toLowerCase(), addr);
-        }
-        for (const addr of reactiveVaultList) {
-          vaultMap.set(addr.toLowerCase(), addr);
-        }
-        for (const addr of network.chaser.demoVaults ?? []) {
-          vaultMap.set(addr.toLowerCase(), addr as Address);
-        }
-        const discoveredVaults = Array.from(vaultMap.values()).slice(0, 40);
 
-        // 3. Recent logs (<= 900 blocks per request, safely under Unichain 1000-block RPC cap)
-        const swapChunkCount =
-          historyRef.current.length === 0 ? INITIAL_SWAP_CHUNKS : 1;
-        const swapChunkPromises = Array.from({ length: swapChunkCount }, (_, i) => {
-          const toB = blockNum - BigInt(i) * LOG_WINDOW_BLOCKS;
-          const fromB = toB > LOG_WINDOW_BLOCKS ? toB - LOG_WINDOW_BLOCKS : 0n;
-          if (toB < fromB) return Promise.resolve([]);
-          return destClient.getLogs({
-            address: poolManagerAddr,
-            event: POOL_MANAGER_SWAP_EVENT,
-            args: { id: poolId },
-            fromBlock: fromB,
-            toBlock: toB,
+        if (stale()) return;
+
+        // 3. Logs: the newest blocks first, then the gap back to the index cut-off (<= 900 blocks per request,
+        // under the RPC cap), one request per range for all three events
+        const cacheKey = `chaser-logs-v1:${network.chainId}:${factoryAddr.toLowerCase()}:${poolId.toLowerCase()}`;
+        const storage = browserStorage();
+        if (syncRef.current === null) {
+          let start: bigint;
+          if (chartHistory) {
+            historyRef.current = chartHistory.prices.map((p) => ({
+              tick: p.tick,
+              blockNumber: p.blockNumber,
+              timestampSec: p.timestampSec,
+              volume1: tokenUnitsToNumber(p.volume1Raw, dec1),
+            }));
+            movesRef.current = [...chartHistory.moves].reverse();
+            for (const created of chartHistory.createdVaults) {
+              createdVaultsRef.current.set(created.vault.toLowerCase(), created);
+            }
+            start = chartHistory.toBlock;
+          } else {
+            const initialSpan = BigInt(INITIAL_LOG_RANGES) * LOG_WINDOW_BLOCKS;
+            start = blockNum > initialSpan ? blockNum - initialSpan : 0n;
+          }
+          let sync = createLogSyncState(start, LOG_WINDOW_BLOCKS);
+          const cached = storage ? loadLogCache(storage, cacheKey, start) : null;
+          if (cached) {
+            sync = cached.state;
+            for (const [vault, owner] of cached.vaults) {
+              createdVaultsRef.current.set(vault.toLowerCase(), { vault: vault as Address, owner: owner as Address });
+            }
+            const knownMoves = new Set(movesRef.current.map((m) => `${m.txHash}-${m.vault.toLowerCase()}`));
+            for (const [block, vault, tickLower, tickUpper, txHash, ts] of cached.moves) {
+              if (knownMoves.has(`${txHash}-${vault.toLowerCase()}`)) continue;
+              movesRef.current.push({
+                vault: vault as Address,
+                tickLower,
+                tickUpper,
+                blockNumber: BigInt(block),
+                timestampSec: ts,
+                txHash: txHash as `0x${string}`,
+              });
+            }
+            movesRef.current.sort((a, b) => (a.blockNumber > b.blockNumber ? -1 : a.blockNumber < b.blockNumber ? 1 : 0));
+            const byBlock = new Map(historyRef.current.map((p) => [p.blockNumber.toString(), p]));
+            for (const [block, tick, volume1, ts] of cached.prices) {
+              byBlock.set(String(block), { tick, blockNumber: BigInt(block), timestampSec: ts, volume1 });
+            }
+            historyRef.current = Array.from(byBlock.values()).sort((a, b) =>
+              a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : 0
+            );
+          }
+          syncRef.current = sync;
+        }
+
+        const syncBefore = syncRef.current;
+        const plan =
+          Date.now() >= syncBefore.retryAt
+            ? planPoll(syncBefore, blockNum, LOG_SYNC_LIMITS)
+            : { head: [], tail: [], headFloor: syncBefore.headFloor ?? syncBefore.tailCursor + 1n };
+        const poolManagerLc = poolManagerAddr.toLowerCase();
+        const factoryLc = factoryAddr.toLowerCase();
+        const fetchRange = async (range: BlockRange) => {
+          const raw = await destClient.request({
+            method: "eth_getLogs",
+            params: [
+              {
+                address: [factoryAddr, poolManagerAddr],
+                topics: [[CREATED_TOPIC, MOVED_TOPIC, SWAP_TOPIC], poolId],
+                fromBlock: numberToHex(range.from),
+                toBlock: numberToHex(range.to),
+              },
+            ],
           });
-        });
+          return parseEventLogs({ abi: LOG_EVENTS_ABI, logs: raw.map((log) => formatLog(log)) });
+        };
+        const headRes = plan.head.length > 0 ? await fetchContiguous(plan.head, fetchRange, LOG_CONCURRENCY) : null;
+        if (stale()) return;
+        const tailRes = plan.tail.length > 0 ? await fetchContiguous(plan.tail, fetchRange, LOG_CONCURRENCY) : null;
+        if (stale()) return;
+        const syncAfter = applyPoll(syncBefore, plan, headRes, tailRes, Date.now(), LOG_SYNC_LIMITS);
+        syncRef.current = syncAfter;
 
-        const moveChunkCount =
-          movesRef.current.length === 0 ? INITIAL_MOVE_CHUNKS : 1;
-        const moveChunkPromises = Array.from({ length: moveChunkCount }, (_, i) => {
-          const toB = blockNum - BigInt(i) * LOG_WINDOW_BLOCKS;
-          const fromB = toB > LOG_WINDOW_BLOCKS ? toB - LOG_WINDOW_BLOCKS : 0n;
-          if (toB < fromB) return Promise.resolve([]);
-          return destClient.getLogs({
-            address: factoryAddr,
-            event: CHASER_FACTORY_ABI[6],
-            args: { poolId },
-            fromBlock: fromB,
-            toBlock: toB,
-          });
-        });
+        const fetchedLogs = [...(headRes?.results ?? []), ...(tailRes?.results ?? [])].flat();
+        type FetchedLog = (typeof fetchedLogs)[number];
+        const swapLogs: Array<Extract<FetchedLog, { eventName: "Swap" }>> = [];
+        const moveLogs: Array<Extract<FetchedLog, { eventName: "VaultMoved" }>> = [];
+        for (const log of fetchedLogs) {
+          const emitter = log.address.toLowerCase();
+          if (log.eventName === "Swap") {
+            if (emitter === poolManagerLc) swapLogs.push(log);
+          } else if (emitter !== factoryLc) {
+            continue;
+          } else if (log.eventName === "VaultMoved") {
+            moveLogs.push(log);
+          } else if (log.eventName === "VaultCreated" && log.args.vault && log.args.owner) {
+            createdVaultsRef.current.set(log.args.vault.toLowerCase(), {
+              vault: log.args.vault,
+              owner: log.args.owner,
+            });
+          }
+        }
 
-        const [swapChunksRes, moveChunksRes] = await Promise.all([
-          Promise.allSettled(swapChunkPromises),
-          Promise.allSettled(moveChunkPromises),
-        ]);
+        // 2b. Vaults to show: the wallet's own vaults from the factory's events always come first and are never cut;
+        // the Reactive list and demo vaults only add other people's vaults for the pool view
+        const ownVaults = new Map<string, Address>();
+        const userLc = userAddress?.toLowerCase();
+        for (const addr of sessionVaults) ownVaults.set(addr.toLowerCase(), addr);
+        if (userLc) {
+          for (const [key, created] of createdVaultsRef.current) {
+            if (created.owner.toLowerCase() === userLc) ownVaults.set(key, created.vault);
+          }
+        }
+        const otherVaults = new Map<string, Address>();
+        for (const addr of [...reactiveVaultList, ...((network.chaser.demoVaults ?? []) as Address[])]) {
+          const key = addr.toLowerCase();
+          if (!ownVaults.has(key)) otherVaults.set(key, addr);
+        }
+        const discoveredVaults = [
+          ...ownVaults.values(),
+          ...Array.from(otherVaults.values()).slice(0, MAX_OTHER_VAULTS),
+        ];
 
         const nowSec = Math.floor(Date.now() / 1000);
         const pointByBlock = new Map<string, PricePoint>();
@@ -487,9 +621,8 @@ export function useChaserData(network: NetworkConfig) {
 
         // Accumulate fresh chunk volumes separately so historical points are never double-counted
         const batchPoints = new Map<string, PricePoint>();
-        for (const chunkRes of swapChunksRes) {
-          if (chunkRes.status !== "fulfilled") continue;
-          for (const log of chunkRes.value) {
+        {
+          for (const log of swapLogs) {
             if (log.args.tick === undefined || log.blockNumber === null) continue;
             const key = log.blockNumber.toString();
             const blockDiff = Number(blockNum - log.blockNumber);
@@ -533,9 +666,8 @@ export function useChaserData(network: NetworkConfig) {
         for (const m of movesRef.current) {
           moveMap.set(`${m.txHash}-${m.vault.toLowerCase()}`, m);
         }
-        for (const chunkRes of moveChunksRes) {
-          if (chunkRes.status !== "fulfilled") continue;
-          for (const log of chunkRes.value) {
+        {
+          for (const log of moveLogs) {
             if (
               !log.args.vault ||
               log.args.tickLower === undefined ||
@@ -568,10 +700,14 @@ export function useChaserData(network: NetworkConfig) {
         movesRef.current = allMoves.slice(0, 100);
 
         // 4. Multicall per-vault basic state
+        const cachedClosed = discoveredVaults
+          .map((v) => closedVaultsRef.current.get(v.toLowerCase()))
+          .filter((v): v is LiveVaultData => v !== undefined);
+        const vaultsToRead = discoveredVaults.filter((v) => !closedVaultsRef.current.has(v.toLowerCase()));
         let vaults: LiveVaultData[] = [];
-        if (discoveredVaults.length > 0) {
+        if (vaultsToRead.length > 0) {
           const FIELDS_PER_VAULT = 10;
-          const vaultCalls = discoveredVaults.flatMap((v) => [
+          const vaultCalls = vaultsToRead.flatMap((v) => [
             { address: v, abi: CHASER_VAULT_ABI, functionName: "owner" as const },
             { address: v, abi: CHASER_VAULT_ABI, functionName: "tokenId" as const },
             { address: v, abi: CHASER_VAULT_ABI, functionName: "tickLower" as const },
@@ -612,12 +748,13 @@ export function useChaserData(network: NetworkConfig) {
             callbackDebt: bigint;
           }> = [];
 
-          for (let i = 0; i < discoveredVaults.length; i++) {
+          if (stale()) return;
+          for (let i = 0; i < vaultsToRead.length; i++) {
             const base = i * FIELDS_PER_VAULT;
             const ownerRes = vaultRes[base];
             if (ownerRes?.status !== "success") continue;
             parsedBasic.push({
-              address: discoveredVaults[i],
+              address: vaultsToRead[i],
               owner: ownerRes.result as Address,
               tokenId:
                 vaultRes[base + 1]?.status === "success"
@@ -788,6 +925,7 @@ export function useChaserData(network: NetworkConfig) {
             }
           }
 
+          if (stale()) return;
           vaults = parsedBasic.map((v) => {
             const key = v.address.toLowerCase();
             const pos = posMap.get(key);
@@ -806,11 +944,34 @@ export function useChaserData(network: NetworkConfig) {
           });
         }
 
+        for (const v of vaults) {
+          if (v.closed) closedVaultsRef.current.set(v.address.toLowerCase(), v);
+        }
+        vaults = [...vaults, ...cachedClosed];
+
+        if (storage && (plan.head.length > 0 || plan.tail.length > 0)) {
+          saveLogCache(storage, cacheKey, {
+            state: syncAfter,
+            vaults: Array.from(createdVaultsRef.current.values()).map((c) => [c.vault, c.owner]),
+            moves: movesRef.current.map((m) => [
+              Number(m.blockNumber),
+              m.vault,
+              m.tickLower,
+              m.tickUpper,
+              m.txHash,
+              m.timestampSec,
+            ]),
+            prices: historyRef.current.map((p) => [Number(p.blockNumber), p.tick, p.volume1, p.timestampSec]),
+          });
+        }
+
+        if (stale()) return;
         setState((prev) => ({
           ...prev,
           loading: false,
           refreshing: false,
           error: null,
+          historyScan: { scanning: syncAfter.headFloor !== null, progress: tailProgress(syncAfter) },
           lastSyncedAt: Date.now(),
           blockNumber: blockNum,
           sqrtPriceX96,
@@ -842,6 +1003,7 @@ export function useChaserData(network: NetworkConfig) {
           recentMoves: movesRef.current,
         }));
       } catch (error) {
+        if (stale()) return;
         setState((prev) => ({
           ...prev,
           loading: false,
@@ -849,10 +1011,10 @@ export function useChaserData(network: NetworkConfig) {
           error: formatChaserError(error),
         }));
       } finally {
-        inFlightRef.current = false;
+        if (!stale()) inFlightRef.current = false;
       }
     },
-    [destClient, network, reactiveClient, sessionVaults, userAddress]
+    [chartHistory, destClient, network, reactiveClient, sessionVaults, userAddress]
   );
 
   // Initial load & re-fetch when wallet address/chain/session vaults change

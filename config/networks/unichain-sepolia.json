@@ -20,6 +20,7 @@
   "chaser": {
     "factory": "0x2588abA4D7a3cA6c705631c8Bc4BaF8C948b994C",
     "reactive": "0xE636cF064317A72b080065C0A54774c0b4197D9e",
+    "deployBlock": 68819202,
     "demoVaults": [
       "0x99b363F2266039dE15e8Ea89a7B9ee996aC649C7",
       "0xD21636396603b2f83e7109aCfEfd9D1fEdb6fA2C",

@@ -45,6 +45,7 @@ export interface NetworkConfig {
   chaser: {
     factory: string | null;
     reactive: string | null;
+    deployBlock: number | null;
     demoVaults?: string[];
     pool: {
       token0: string;

@@ -11,6 +11,7 @@ import {
 } from "../src/lib/security.ts";
 import {
   assertSafePublicUrl,
+  sanitizeHistory,
   sanitizeNetwork,
 } from "../scripts/sync-config.mjs";
 import { formatChaserError } from "../src/lib/errors.ts";
@@ -145,6 +146,48 @@ test("sync-config refuses unsafe public URLs, strips extra params/gate1, and val
   const badVault = structuredClone(raw);
   badVault.chaser.demoVaults = ["javascript:alert(1)"];
   assert.throws(() => sanitizeNetwork(badVault, "bad-vault"));
+});
+
+test("sync-config accepts a chart index only for the network's own factory and pool, with valid rows", () => {
+  const network = sanitizeNetwork(
+    JSON.parse(readFileSync(path.resolve(webDir, "..", "config", "networks", "unichain-sepolia.json"), "utf8")),
+    "test"
+  );
+  const vault = "0x99b363F2266039dE15e8Ea89a7B9ee996aC649C7";
+  const tx = `0x${"ab".repeat(32)}`;
+  const good = {
+    factory: network.chaser.factory,
+    poolId: network.chaser.pool.poolId,
+    fromBlock: 100,
+    toBlock: 200,
+    toBlockTimestamp: 1_700_000_000,
+    vaults: [[110, vault, "0x00000000000000000000000000000000000000a1"]],
+    moves: [[150, vault, -960, 0, tx]],
+    prices: [[120, -480, "1000"]],
+    extra: "dropped",
+  };
+  const cleaned = sanitizeHistory(good, network, "test");
+  assert.equal("extra" in cleaned, false);
+  assert.deepEqual(cleaned.moves, good.moves);
+  assert.deepEqual(cleaned.vaults, good.vaults);
+
+  const variants = [
+    { factory: vault },
+    { poolId: `0x${"00".repeat(32)}` },
+    { toBlock: 50 },
+    { moves: [[250, vault, -960, 0, tx]] },
+    { vaults: undefined },
+    { vaults: [[110, vault, "not-an-owner"]] },
+    { vaults: [[300, vault, vault]] },
+    { moves: [[150, "<script>", -960, 0, tx]] },
+    { moves: [[150, vault, -960, 0, "0x01"]] },
+    { prices: [[120, 900000, "1000"]] },
+    { prices: [[120, -480, "-5"]] },
+    { prices: [[120, -480]] },
+  ];
+  for (const patch of variants) {
+    assert.throws(() => sanitizeHistory({ ...good, ...patch }, network, "test"), JSON.stringify(patch));
+  }
 });
 
 test("explorerTxUrl refuses invalid hashes, cleartext HTTP, credentials, and path injection", () => {

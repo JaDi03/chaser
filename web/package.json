@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "sync-config": "node scripts/sync-config.mjs",
+    "history": "node scripts/build-history.mjs",
     "predev": "node scripts/sync-config.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/sync-config.mjs",
