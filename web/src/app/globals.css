@@ -63,25 +63,25 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #eef7f5;
-  --surface: #f7fbfa;
-  --elev: #dfeeea;
-  --elev-hover: #d2e7e1;
-  --border: rgba(13, 33, 31, 0.14);
-  --border-strong: rgba(13, 33, 31, 0.28);
-  --border-soft: rgba(13, 33, 31, 0.09);
+  --bg: #f8f4ec;
+  --surface: #fdfaf6;
+  --elev: #f0eae1;
+  --elev-hover: #e9e2d7;
+  --border: rgba(33, 26, 20, 0.14);
+  --border-strong: rgba(33, 26, 20, 0.28);
+  --border-soft: rgba(33, 26, 20, 0.09);
 
-  --ink: #0d211f;
-  --muted: #3b5855;
-  --faint: #4f6d6a;
+  --ink: #211a14;
+  --muted: #584e45;
+  --faint: #6d6359;
 
-  --accent: #0d9488;
-  --accent-bright: #142322;
-  --cta-bg: #142322;
-  --cta-hover: #1e3331;
+  --accent: #0f766e;
+  --accent-bright: #231d18;
+  --cta-bg: #231d18;
+  --cta-hover: #342c26;
   --cta-ink: #99f6e4;
   --accent-ink: #99f6e4;
-  --accent-soft: rgba(13, 148, 136, 0.10);
+  --accent-soft: rgba(15, 118, 110, 0.10);
   --mark-bot: #768e90;
   --mark-mid: #0d9488;
   --mark-top: #114b46;
@@ -89,10 +89,10 @@
   --orb-cyan: #0369a1;
   --orb-indigo: #4338ca;
   --orb-lilac: #6d28d9;
-  --orb-ring: rgba(13, 33, 31, 0.15);
-  --orb-pill-bg: #f7fbfa;
-  --orb-pill-active-border: rgba(13, 33, 31, 0.45);
-  --orb-pill-active-bg: #dfeeea;
+  --orb-ring: rgba(33, 26, 20, 0.15);
+  --orb-pill-bg: #fdfaf6;
+  --orb-pill-active-border: rgba(33, 26, 20, 0.45);
+  --orb-pill-active-bg: #f0eae1;
   --orb-icon-in-bg: rgba(3, 105, 161, 0.10);
   --orb-icon-out-bg: rgba(109, 40, 217, 0.10);
 
@@ -101,24 +101,24 @@
   --range-edge: #0369a1;
   --prev-fill: rgba(15, 17, 23, 0.04);
   --prev-edge: rgba(15, 17, 23, 0.30);
-  --price-line: #0d211f;
-  --chart-grid: rgba(13, 33, 31, 0.08);
-  --trigger-line: rgba(13, 33, 31, 0.34);
-  --range-out-fill: rgba(13, 33, 31, 0.04);
-  --range-out-edge: rgba(13, 33, 31, 0.26);
-  --depth-bar: rgba(13, 33, 31, 0.10);
+  --price-line: #211a14;
+  --chart-grid: rgba(33, 26, 20, 0.08);
+  --trigger-line: rgba(33, 26, 20, 0.34);
+  --range-out-fill: rgba(33, 26, 20, 0.04);
+  --range-out-edge: rgba(33, 26, 20, 0.26);
+  --depth-bar: rgba(33, 26, 20, 0.10);
   --depth-bar-in: rgba(13, 148, 136, 0.28);
-  --tag-bg: #f7fbfa;
+  --tag-bg: #fdfaf6;
 
   --ok: #047857;
   --ok-strong: #059669;
   --ok-soft: rgba(5, 150, 105, 0.12);
-  --warn: #b45309;
+  --warn: #9a4a0a;
   --warn-soft: rgba(180, 83, 9, 0.11);
   --neg: #b91c1c;
   --neg-soft: rgba(185, 28, 28, 0.11);
 
-  --header-bg: rgba(238, 247, 245, 0.90);
+  --header-bg: rgba(248, 244, 236, 0.90);
 }
 
 @theme inline {
