@@ -130,7 +130,7 @@ export default function Home() {
         }}
       >
         <span>Chaser: automated Uniswap v4 liquidity on Reactive Network</span>
-        <span>Non-custodial personal vaults, zero swaps on move, withdraw anytime</span>
+        <span>Non-custodial personal vaults, withdraw anytime</span>
       </footer>
     </div>
   );

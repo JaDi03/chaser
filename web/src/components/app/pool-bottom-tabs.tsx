@@ -362,7 +362,7 @@ export function PoolBottomTabs({
                             color: "var(--accent)",
                           }}
                         >
-                          Moved · 0 swaps
+                          Moved
                         </span>
                         {vaultUrl ? (
                           <a

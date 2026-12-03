@@ -130,13 +130,7 @@ export function PoolTab({
               Strategy
             </div>
             <div className="num font-mono font-medium text-sm">
-              {rangeHalfPct}{" "}
-              <span
-                className="font-sans text-xs font-normal"
-                style={{ color: "var(--muted)" }}
-              >
-                · 0 swaps
-              </span>
+              {rangeHalfPct}
             </div>
           </div>
 

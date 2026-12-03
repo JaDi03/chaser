@@ -314,7 +314,7 @@ export function OperationDiagrams({
                   color: "var(--ok)",
                 }}
               >
-                Moved with 0 swaps
+                Moved
               </span>
             </div>
 
@@ -388,7 +388,7 @@ export function OperationDiagrams({
                   fontSize="11"
                   fontWeight="600"
                 >
-                  New band, 0 swaps
+                  New band
                 </text>
               </svg>
             </div>

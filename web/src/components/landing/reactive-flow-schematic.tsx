@@ -131,7 +131,7 @@ function buildFlowNodes(props: ReactiveFlowSchematicProps): FlowNode[] {
       row: "mid",
       name: "Your Vault",
       pillLabel: "Your Vault",
-      badge: "0 Swaps",
+      badge: "Single-sided",
       metricLabel: "Swaps used",
       metricValue: "0 swaps",
       secondaryLabel: "Live price check",
