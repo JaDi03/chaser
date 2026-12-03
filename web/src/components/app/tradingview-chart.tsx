@@ -11,14 +11,11 @@ import {
   LineStyle,
   LineType,
   createChart,
-  createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
-  type ISeriesMarkersPluginApi,
-  type SeriesMarker,
-  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
+import { RefreshCw } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import type {
   LiveVaultData,
@@ -69,9 +66,20 @@ interface TradingViewChartProps {
 }
 
 interface OverlayGeometry {
-  rangeTop: number | null;
-  rangeBottom: number | null;
-  rangeLeft: number;
+  rangeBoxes: Array<{
+    key: number;
+    left: number;
+    width: number | null;
+    top: number;
+    height: number;
+    active: boolean;
+  }>;
+  rebalances: Array<{
+    key: number;
+    x: number;
+    label: number;
+    latest: boolean;
+  }>;
   depthBars: Array<{
     key: number;
     top: number;
@@ -410,14 +418,12 @@ export function TradingViewChart({
   const rangeLowSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const upTrigSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const dnTrigSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
-  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const metaByTimeRef = useRef<Map<number, CandleLegend>>(new Map());
 
   const [hoveredLegend, setHoveredLegend] = useState<CandleLegend | null>(null);
   const [overlay, setOverlay] = useState<OverlayGeometry>({
-    rangeTop: null,
-    rangeBottom: null,
-    rangeLeft: 0,
+    rangeBoxes: [],
+    rebalances: [],
     depthBars: [],
     plotHeight: 0,
     rightAxisWidth: 72,
@@ -640,18 +646,17 @@ export function TradingViewChart({
       crosshairMarkerVisible: false,
     } as const;
 
+    // The range reads as a shaded band in the overlay; these series keep only their axis labels
     const rangeHighSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
       color: readCssVar("--range-edge", "#56c2f5"),
-      lineWidth: 2,
-      lineStyle: LineStyle.Solid,
+      lineVisible: false,
       title: "Range High",
     });
     const rangeLowSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
       color: readCssVar("--range-edge", "#56c2f5"),
-      lineWidth: 2,
-      lineStyle: LineStyle.Solid,
+      lineVisible: false,
       title: "Range Low",
     });
     const upTrigSeries = chart.addSeries(LineSeries, {
@@ -669,8 +674,6 @@ export function TradingViewChart({
       title: "Lower Trigger",
     });
 
-    const markersPlugin = createSeriesMarkers(series, []);
-
     chart.subscribeCrosshairMove((param) => {
       if (!param.time || typeof param.time !== "number") {
         setHoveredLegend(null);
@@ -687,7 +690,6 @@ export function TradingViewChart({
     rangeLowSeriesRef.current = rangeLowSeries;
     upTrigSeriesRef.current = upTrigSeries;
     dnTrigSeriesRef.current = dnTrigSeries;
-    markersRef.current = markersPlugin;
 
     const resizeObserver = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
@@ -701,8 +703,6 @@ export function TradingViewChart({
 
     return () => {
       resizeObserver.disconnect();
-      markersPlugin.detach();
-      markersRef.current = null;
       rangeHighSeriesRef.current = null;
       rangeLowSeriesRef.current = null;
       upTrigSeriesRef.current = null;
@@ -800,7 +800,6 @@ export function TradingViewChart({
       ? readCssVar("--range-edge", "#56c2f5")
       : readCssVar("--muted", "#c0b8ab");
     const warnCol = readCssVar("--warn", "#fbbf24");
-    const accentCol = readCssVar("--accent", "#5eead4");
     const trigCol = readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)");
 
     // Build stepped historical range/trigger timeline and numbered rebalance dots
@@ -844,26 +843,6 @@ export function TradingViewChart({
       segments.map((s) => ({ time: s.time, value: s.dnTrig }))
     );
 
-    const markersPlugin = markersRef.current;
-    if (markersPlugin) {
-      if (snappedMoves.length > 0) {
-        const markers: SeriesMarker<Time>[] = snappedMoves.map((sm, idx) => {
-          const isLatest = idx === snappedMoves.length - 1;
-          return {
-            time: sm.time as UTCTimestamp,
-            position: "aboveBar",
-            color: isLatest ? accentCol : warnCol,
-            shape: "circle",
-            text: String(idx + 1),
-            size: 1,
-          };
-        });
-        markersPlugin.setMarkers(markers);
-      } else {
-        markersPlugin.setMarkers([]);
-      }
-    }
-
     // Include trigger bounds in autoscale so Range & Trigger lines are always framed cleanly
     series.applyOptions({
       autoscaleInfoProvider: (original: () => { priceRange: { minValue: number; maxValue: number } } | null) => {
@@ -888,15 +867,53 @@ export function TradingViewChart({
         Math.round(chart.priceScale("right").width()),
         64
       );
-      const yHi = series.priceToCoordinate(hiPrice);
-      const yLo = series.priceToCoordinate(loPrice);
-      const xStart =
-        activeRangeStartTime !== null
-          ? chart
-              .timeScale()
-              .timeToCoordinate(activeRangeStartTime as UTCTimestamp)
-          : 0;
-      const rangeLeft = xStart !== null ? Math.max(0, Math.round(xStart)) : 0;
+      const timeScale = chart.timeScale();
+      const xOf = (t: number) => timeScale.timeToCoordinate(t as UTCTimestamp);
+      const bandY = (hi: number, lo: number) => {
+        const yHi = series.priceToCoordinate(hi);
+        const yLo = series.priceToCoordinate(lo);
+        if (yHi === null || yLo === null) return null;
+        const top = Math.max(0, Math.min(yHi, yLo));
+        const bottom = Math.min(plotHeight, Math.max(yHi, yLo));
+        return bottom > top ? { top, height: bottom - top } : null;
+      };
+
+      // Each past range spans from its rebalance candle to the next one; the active range runs to the axis
+      const rangeBoxes: OverlayGeometry["rangeBoxes"] = [];
+      segments.forEach((seg, i) => {
+        const next = segments[i + 1];
+        if (!next || activeRangeStartTime === null) return;
+        if (Number(seg.time) >= activeRangeStartTime) return;
+        const x0 = xOf(Number(seg.time));
+        const x1 = xOf(Number(next.time));
+        const y = bandY(seg.hi, seg.lo);
+        if (x0 === null || x1 === null || y === null || x1 <= x0) return;
+        rangeBoxes.push({ key: Number(seg.time), left: x0, width: x1 - x0, ...y, active: false });
+      });
+      const activeX =
+        activeRangeStartTime !== null ? xOf(activeRangeStartTime) : 0;
+      const activeY = bandY(hiPrice, loPrice);
+      if (activeY !== null) {
+        rangeBoxes.push({
+          key: -1,
+          left: activeX !== null ? Math.max(0, Math.round(activeX)) : 0,
+          width: null,
+          ...activeY,
+          active: true,
+        });
+      }
+
+      const rebalances: OverlayGeometry["rebalances"] = [];
+      snappedMoves.forEach((sm, idx) => {
+        const x = xOf(sm.time);
+        if (x === null) return;
+        rebalances.push({
+          key: sm.time,
+          x: Math.round(x),
+          label: idx + 1,
+          latest: idx === snappedMoves.length - 1,
+        });
+      });
 
       const depthBars: OverlayGeometry["depthBars"] = [];
       if (showDepth) {
@@ -919,9 +936,8 @@ export function TradingViewChart({
       }
 
       setOverlay({
-        rangeTop: yHi !== null ? Math.max(0, yHi) : null,
-        rangeBottom: yLo !== null ? Math.min(plotHeight, yLo) : null,
-        rangeLeft,
+        rangeBoxes,
+        rebalances,
         depthBars,
         plotHeight,
         rightAxisWidth,
@@ -996,11 +1012,6 @@ export function TradingViewChart({
       : 0;
   const legendUp = legendChange >= 0;
 
-  const bandVisible =
-    overlay.rangeTop !== null &&
-    overlay.rangeBottom !== null &&
-    overlay.rangeBottom > overlay.rangeTop;
-
   return (
     <div className="relative w-full h-full min-h-[300px]">
       {/* TradingView Lightweight Charts Canvas */}
@@ -1009,7 +1020,7 @@ export function TradingViewChart({
       {/* Live OHLC + Quote Volume Crosshair Legend */}
       {activeLegend && (
         <div
-          className="pointer-events-none absolute top-2 left-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] leading-tight"
+          className="pointer-events-none absolute top-2 left-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs leading-tight"
           style={{ color: "var(--muted)" }}
         >
           <span>
@@ -1057,25 +1068,59 @@ export function TradingViewChart({
 
       {/* Synchronized Earning Range Band & Orca-Style Liquidity Depth Overlay */}
       <div
-        className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden"
+        className="pointer-events-none absolute inset-y-0 left-0 z-10 overflow-hidden"
         style={{
           right: `${overlay.rightAxisWidth}px`,
           height: overlay.plotHeight > 0 ? `${overlay.plotHeight}px` : "100%",
         }}
       >
-        {bandVisible && overlay.rangeTop !== null && overlay.rangeBottom !== null && (
+        {overlay.rangeBoxes.map((box) => (
           <div
-            className="absolute right-0"
+            key={box.key}
+            className={box.width === null ? "absolute right-0" : "absolute"}
             style={{
-              left: `${overlay.rangeLeft}px`,
-              top: `${overlay.rangeTop}px`,
-              height: `${overlay.rangeBottom - overlay.rangeTop}px`,
-              background: inRange
-                ? "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))"
-                : "var(--range-out-fill)",
+              left: `${box.left}px`,
+              width: box.width === null ? undefined : `${box.width}px`,
+              top: `${box.top}px`,
+              height: `${box.height}px`,
+              background: !box.active
+                ? "var(--prev-fill)"
+                : inRange
+                  ? "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))"
+                  : "var(--range-out-fill)",
             }}
           />
-        )}
+        ))}
+
+        {overlay.rebalances.map((rb) => (
+          <div
+            key={rb.key}
+            className="absolute inset-y-0"
+            style={{ left: `${rb.x}px` }}
+          >
+            <div
+              className="absolute inset-y-0 w-px"
+              style={{
+                backgroundImage: `linear-gradient(to bottom, ${
+                  rb.latest ? "var(--accent)" : "var(--muted)"
+                } 60%, transparent 0)`,
+                backgroundSize: "1px 6px",
+                opacity: rb.latest ? 0.9 : 0.55,
+              }}
+            />
+            <span
+              className="absolute top-7 -translate-x-1/2 inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-xs font-medium"
+              style={{
+                backgroundColor: rb.latest ? "var(--accent)" : "var(--elev)",
+                color: rb.latest ? "var(--accent-ink)" : "var(--ink)",
+                border: rb.latest ? "none" : "1px solid var(--border)",
+              }}
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              Rebalance {rb.label}
+            </span>
+          </div>
+        ))}
 
         {showDepth && (
           <div className="absolute inset-y-0 right-0 w-24 sm:w-32">

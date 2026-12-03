@@ -442,7 +442,7 @@ export function PoolChart({
               onClick={() =>
                 void executeTestnetSwap(currentTick + 300, "Swap up")
               }
-              className="chaser-btn rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
+              className="chaser-btn rounded px-2 py-1 text-xs font-medium cursor-pointer"
             >
               Swap ↑
             </button>
@@ -452,7 +452,7 @@ export function PoolChart({
               onClick={() =>
                 void executeTestnetSwap(currentTick - 300, "Swap down")
               }
-              className="chaser-btn rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
+              className="chaser-btn rounded px-2 py-1 text-xs font-medium cursor-pointer"
             >
               Swap ↓
             </button>
@@ -462,7 +462,7 @@ export function PoolChart({
               onClick={() =>
                 void executeTestnetSwap(upTrigTick + 120, "Cross upper trigger")
               }
-              className="chaser-btn rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
+              className="chaser-btn rounded px-2 py-1 text-xs font-medium cursor-pointer"
             >
               Cross upper
             </button>
@@ -472,7 +472,7 @@ export function PoolChart({
               onClick={() =>
                 void executeTestnetSwap(dnTrigTick - 120, "Cross lower trigger")
               }
-              className="chaser-btn rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
+              className="chaser-btn rounded px-2 py-1 text-xs font-medium cursor-pointer"
             >
               Cross lower
             </button>
@@ -485,7 +485,7 @@ export function PoolChart({
                   "Reactive confirmation swap"
                 )
               }
-              className="chaser-cta rounded px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+              className="chaser-cta rounded px-2.5 py-1 text-xs font-semibold cursor-pointer"
             >
               {confirmRemainingSec !== null && confirmRemainingSec > 0
                 ? `Wait ${confirmRemainingSec} s`
@@ -499,7 +499,7 @@ export function PoolChart({
       {(swapStatus || swapError) && (
         <div
           role={swapError ? "alert" : "status"}
-          className="px-4 lg:px-5 py-1.5 font-mono text-[11px]"
+          className="px-4 lg:px-5 py-1.5 font-mono text-xs"
           style={{
             backgroundColor: swapError ? "var(--neg-soft)" : "var(--accent-soft)",
             color: swapError ? "var(--neg)" : "var(--accent)",
@@ -511,7 +511,7 @@ export function PoolChart({
       )}
 
       {/* Compact Official TradingView Lightweight Charts Canvas */}
-      <div className="h-[340px] lg:h-[395px] w-full">
+      <div className="h-[380px] lg:h-[clamp(440px,calc(100dvh_-_280px),620px)] w-full">
         <TradingViewChart
           history={state.priceHistory}
           currentTick={currentTick}
@@ -561,7 +561,7 @@ export function PoolChart({
           </span>
 
           {featuredVault && (
-            <span className="font-mono text-[11px]" style={{ color: "var(--faint)" }}>
+            <span className="font-mono text-xs" style={{ color: "var(--faint)" }}>
               Vault {featuredVault.address.slice(0, 6)}...
               {featuredVault.address.slice(-4)} (NFT #{featuredVault.tokenId.toString()}):{" "}
               {formatTokenUnits(featuredVault.amount0, dec0, 2)} {sym0} ·{" "}
@@ -570,17 +570,27 @@ export function PoolChart({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
           <span className="inline-flex items-center gap-1.5 font-sans">
             <span
-              className="h-2 w-2 rounded-full shrink-0"
-              style={{ backgroundColor: "var(--warn)" }}
+              className="h-3 w-4 shrink-0 rounded-sm"
+              style={{
+                background:
+                  "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))",
+              }}
             />
-            <span>Prior rebalance</span>
+            <span>Earning range</span>
           </span>
           <span className="inline-flex items-center gap-1.5 font-sans">
             <span
-              className="h-2 w-2 rounded-full shrink-0"
+              className="h-3 w-px shrink-0"
+              style={{ backgroundColor: "var(--muted)" }}
+            />
+            <span>Past rebalance</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-sans">
+            <span
+              className="h-3 w-px shrink-0"
               style={{ backgroundColor: "var(--accent)" }}
             />
             <span>Latest rebalance</span>
