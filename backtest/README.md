@@ -36,6 +36,33 @@ The same windows with a narrow 5% range that follows the price as soon as it lea
 `results.json` holds every number above, plus a closer variant (a quarter width instead of a full width) that earned
 more on Unichain (+1,764) but lost 425 USD in one sideways window and 128 USD on Base.
 
+## Centering on each move, with a swap
+
+Today's vault does not swap. When the price leaves the range upward the position holds only the quote token, and
+Uniswap only takes that token in a range below the price, so the new range ends at the price. If the trend keeps
+going, the new range is out of range again at once. The `centered` variant moves at the same moments but swaps the
+part it needs to open a range centered on the price, paying the pool fee and the price impact of that swap.
+
+| Market | Pool | Moves | One-sided (today) | Centered | Paid in swaps |
+|---|---|---:|---:|---:|---:|
+| Falling | ETH/USDC 0.05% | 2 | +252 | +478 | 16 |
+| Falling | USDC/HYPE 0.05% | 2 | +436 | +622 | 91 |
+| Falling | ETH/USDT0 0.05% | 2 | +159 | +326 | 61 |
+| Rising | ETH/USDC 0.05% | 2 | +144 | +473 | 10 |
+| Rising | USDC/HYPE 0.05% | 3 | +375 | +861 | 54 |
+| Rising | ETH/USDT0 0.05% | 2 | +124 | +414 | 35 |
+
+On the nine Unichain runs, centering made +3,173 USD against +1,490 for one-sided moves, after 267 USD of swap
+costs. The sideways and Base windows never moved, so both give the same result there.
+
+Read it as a ceiling, not a promise:
+
+- The swap is priced against the pool's active liquidity at that moment, held constant, with the price assumed to
+  come back before the next swap. A swap that crosses into thinner liquidity costs more than this.
+- Nothing here models a sandwich on the swap. On mainnet the swap needs a price limit, or a bot can take part of it.
+- Thirteen moves in total. The gap is clear in every window that moved, but the sample is small, and the Base
+  windows that were held out never moved, so they do not test it.
+
 ## What the rule is
 
 The contract asks a vault to move only after the price has gone one full range width past an edge and stayed there:
