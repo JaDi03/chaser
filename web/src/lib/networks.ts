@@ -1,7 +1,11 @@
 import rawNetworks from "@/generated/networks.json";
-import { explorerAddressUrl, safeExternalUrl } from "@/lib/security";
+import {
+  explorerAddressUrl,
+  explorerTxUrl,
+  safeExternalUrl,
+} from "@/lib/security";
 
-export { explorerAddressUrl, safeExternalUrl };
+export { explorerAddressUrl, explorerTxUrl, safeExternalUrl };
 
 export interface ChaserParams {
   fee: number;
@@ -16,6 +20,7 @@ export interface ChaserParams {
   reactiveFundingWei: string;
   confirmSeconds: number;
   maxDeviationTicks: number;
+  maxSlippageTicks: number;
 }
 
 export interface NetworkConfig {
@@ -52,6 +57,12 @@ export interface NetworkConfig {
 }
 
 export const NETWORKS = rawNetworks as Record<string, NetworkConfig>;
+
+export function getActiveNetworks(): NetworkConfig[] {
+  return Object.values(NETWORKS).filter(
+    (net) => Boolean(net.chaser.factory && net.chaser.params && net.chaser.pool)
+  );
+}
 
 export function getActiveTestnet(): NetworkConfig | null {
   for (const net of Object.values(NETWORKS)) {

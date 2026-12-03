@@ -44,6 +44,11 @@
   --price-line: #f8fafc;
   --chart-grid: rgba(220, 240, 238, 0.08);
   --trigger-line: rgba(220, 240, 238, 0.34);
+  --range-out-fill: rgba(237, 245, 244, 0.045);
+  --range-out-edge: rgba(220, 240, 238, 0.28);
+  --depth-bar: rgba(220, 240, 238, 0.13);
+  --depth-bar-in: rgba(94, 234, 212, 0.36);
+  --tag-bg: #232a2e;
 
   --ok: #34d399;
   --ok-strong: #10b981;
@@ -99,6 +104,11 @@
   --price-line: #0d211f;
   --chart-grid: rgba(13, 33, 31, 0.08);
   --trigger-line: rgba(13, 33, 31, 0.34);
+  --range-out-fill: rgba(13, 33, 31, 0.04);
+  --range-out-edge: rgba(13, 33, 31, 0.26);
+  --depth-bar: rgba(13, 33, 31, 0.10);
+  --depth-bar-in: rgba(13, 148, 136, 0.28);
+  --tag-bg: #f7fbfa;
 
   --ok: #047857;
   --ok-strong: #059669;
@@ -225,6 +235,39 @@ body {
 
 .chaser-cta:active {
   transform: scale(0.985);
+}
+
+.chaser-cta:disabled,
+.chaser-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.chaser-tab-pill {
+  color: var(--muted);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.chaser-tab-pill:hover {
+  color: var(--ink);
+}
+
+.chaser-tab-pill[aria-selected="true"] {
+  background-color: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.chaser-proof-strip {
+  background-color: var(--elev);
+  border: 1px solid var(--border);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.chaser-proof-strip:hover {
+  background-color: var(--elev-hover);
+  border-color: var(--border-strong);
 }
 
 .chaser-link {

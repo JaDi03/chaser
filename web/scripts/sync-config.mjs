@@ -73,6 +73,7 @@ export function sanitizeParams(raw, key) {
     reactiveFundingWei: assertUintString(raw.reactiveFundingWei, `${key}.params.reactiveFundingWei`),
     confirmSeconds: assertFiniteInt(raw.confirmSeconds, `${key}.params.confirmSeconds`),
     maxDeviationTicks: assertFiniteInt(raw.maxDeviationTicks, `${key}.params.maxDeviationTicks`),
+    maxSlippageTicks: assertFiniteInt(raw.maxSlippageTicks, `${key}.params.maxSlippageTicks`),
   };
 }
 

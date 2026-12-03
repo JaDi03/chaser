@@ -54,7 +54,8 @@
       "callbackReserveWei": "2000000000000000",
       "reactiveFundingWei": "5000000000000000000",
       "confirmSeconds": 60,
-      "maxDeviationTicks": 240
+      "maxDeviationTicks": 240,
+      "maxSlippageTicks": 60
     }
   }
 }
