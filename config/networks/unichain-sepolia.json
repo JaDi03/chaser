@@ -13,7 +13,7 @@
   "reactive": {
     "chainId": 5318007,
     "rpcUrl": "https://lasna-rpc.rnk.dev/",
-    "explorer": null,
+    "explorer": "https://lasna.reactscan.net",
     "systemContract": "0x8888888888888888888888888888888888888888",
     "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1"
   },
