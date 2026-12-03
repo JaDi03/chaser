@@ -61,6 +61,8 @@ interface TradingViewChartProps {
   fitNonce: number;
   vaults: LiveVaultData[];
   moves: VaultMoveRecord[];
+  rangeBeforeMoves: { tickLower: number; tickUpper: number } | null;
+  vaultsMovedByBlock: Map<string, number>;
   rangeOpenedAt: number;
   mode: ChartSeriesMode;
 }
@@ -77,7 +79,7 @@ interface OverlayGeometry {
   rebalances: Array<{
     key: number;
     x: number;
-    label: number;
+    vaultsMoved: number;
     latest: boolean;
   }>;
   depthBars: Array<{
@@ -246,6 +248,7 @@ interface SteppedSegment {
 function buildSteppedTimeline({
   seriesPoints,
   moves,
+  rangeBeforeMoves,
   rangeOpenedAt,
   loPrice,
   hiPrice,
@@ -257,6 +260,7 @@ function buildSteppedTimeline({
 }: {
   seriesPoints: Array<{ time: UTCTimestamp }>;
   moves: VaultMoveRecord[];
+  rangeBeforeMoves: { tickLower: number; tickUpper: number } | null;
   rangeOpenedAt: number;
   loPrice: number;
   hiPrice: number;
@@ -273,6 +277,7 @@ function buildSteppedTimeline({
         time: number;
         tickLower: number;
         tickUpper: number;
+        blockNumber: string;
       }>,
       activeRangeStartTime: null as number | null,
     };
@@ -313,7 +318,7 @@ function buildSteppedTimeline({
   // Deduplicate moves snapping into the same candle bucket (keep latest move in that candle)
   const snappedByTime = new Map<
     number,
-    { time: number; tickLower: number; tickUpper: number }
+    { time: number; tickLower: number; tickUpper: number; blockNumber: string }
   >();
   for (const mv of inWindowMoves) {
     const t = snapToSeriesTime(mv.timestampSec);
@@ -321,14 +326,34 @@ function buildSteppedTimeline({
       time: t,
       tickLower: mv.tickLower,
       tickUpper: mv.tickUpper,
+      blockNumber: mv.blockNumber.toString(),
     });
   }
   const snappedMoves = Array.from(snappedByTime.values()).sort(
     (a, b) => a.time - b.time
   );
 
+  // The range in force when the window opens: the last move before it, else the range before every loaded move
+  const earlierMoves = moves.filter((mv) => !inWindowMoves.includes(mv) && mv.timestampSec < firstTime);
+  const lastEarlier = earlierMoves.reduce<VaultMoveRecord | null>(
+    (best, mv) => (!best || mv.blockNumber > best.blockNumber ? mv : best),
+    null
+  );
+  const startRange = lastEarlier ?? rangeBeforeMoves;
+
   const segments: SteppedSegment[] = [];
   let activeRangeStartTime: number;
+
+  if (startRange && snappedMoves.length > 0 && snappedMoves[0].time > firstTime) {
+    const w = startRange.tickUpper - startRange.tickLower;
+    segments.push({
+      time: firstTime as UTCTimestamp,
+      lo: tickToPrice(startRange.tickLower, decimals0, decimals1),
+      hi: tickToPrice(startRange.tickUpper, decimals0, decimals1),
+      upTrig: tickToPrice(startRange.tickUpper + w, decimals0, decimals1),
+      dnTrig: tickToPrice(startRange.tickLower - w, decimals0, decimals1),
+    });
+  }
 
   if (snappedMoves.length > 0) {
     for (const sm of snappedMoves) {
@@ -404,6 +429,8 @@ export function TradingViewChart({
   fitNonce,
   vaults,
   moves,
+  rangeBeforeMoves,
+  vaultsMovedByBlock,
   rangeOpenedAt,
   mode,
 }: TradingViewChartProps) {
@@ -802,11 +829,12 @@ export function TradingViewChart({
     const warnCol = readCssVar("--warn", "#fbbf24");
     const trigCol = readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)");
 
-    // Build stepped historical range/trigger timeline and numbered rebalance dots
+    // Build the stepped range/trigger timeline and the rebalance markers
     const { segments, snappedMoves, activeRangeStartTime } =
       buildSteppedTimeline({
         seriesPoints,
         moves,
+        rangeBeforeMoves,
         rangeOpenedAt,
         loPrice,
         hiPrice,
@@ -910,7 +938,7 @@ export function TradingViewChart({
         rebalances.push({
           key: sm.time,
           x: Math.round(x),
-          label: idx + 1,
+          vaultsMoved: vaultsMovedByBlock.get(sm.blockNumber) ?? 1,
           latest: idx === snappedMoves.length - 1,
         });
       });
@@ -968,12 +996,14 @@ export function TradingViewChart({
     movedDown,
     movedUp,
     moves,
+    rangeBeforeMoves,
     rangeOpenedAt,
     rawDepthBins,
     showDepth,
     theme,
     timeframeSec,
     upTrigPrice,
+    vaultsMovedByBlock,
   ]);
 
   const latestLegend = useMemo<CandleLegend | null>(() => {
@@ -1084,7 +1114,7 @@ export function TradingViewChart({
               top: `${box.top}px`,
               height: `${box.height}px`,
               background: !box.active
-                ? "var(--prev-fill)"
+                ? "var(--range-past-fill)"
                 : inRange
                   ? "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))"
                   : "var(--range-out-fill)",
@@ -1117,7 +1147,8 @@ export function TradingViewChart({
               }}
             >
               <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              Rebalance {rb.label}
+              Rebalance
+              {rb.vaultsMoved > 1 ? ` · ${rb.vaultsMoved} vaults` : ""}
             </span>
           </div>
         ))}

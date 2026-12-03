@@ -9,7 +9,11 @@ import {
   type ChartSeriesMode,
   type ChartTimeframe,
 } from "@/components/app/tradingview-chart";
-import { ERC20_TEST_TOKEN_ABI, POOL_SWAP_TEST_ABI } from "@/lib/abis";
+import {
+  CHASER_VAULT_ABI,
+  ERC20_TEST_TOKEN_ABI,
+  POOL_SWAP_TEST_ABI,
+} from "@/lib/abis";
 import { formatChaserError } from "@/lib/errors";
 import { waitForSuccess } from "@/lib/tx";
 import type { NetworkConfig } from "@/lib/networks";
@@ -51,7 +55,7 @@ export function PoolChart({
 
   const [seriesMode, setSeriesMode] = useState<ChartSeriesMode>("candles");
   const [timeframeSec, setTimeframeSec] = useState<ChartTimeframe>(300);
-  const [showDepth, setShowDepth] = useState(true);
+  const [showDepth, setShowDepth] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [fitNonce, setFitNonce] = useState(0);
   const connectionKey = `${connection.address ?? "none"}-${connection.chainId ?? 0}`;
@@ -126,6 +130,74 @@ export function PoolChart({
   const triggerWidth = featuredVault?.triggerTicks || state.widthTicks;
   const chartMoves = featuredVault ? featuredVault.moves : state.recentMoves;
   const rangeOpenedAt = featuredVault?.lastMoveAt ?? 0;
+
+  // How many vaults moved in each block, so one reaction reads as one rebalance
+  const vaultsMovedByBlock = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of state.recentMoves) {
+      const key = m.blockNumber.toString();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [state.recentMoves]);
+
+  // The range the vault held before its oldest loaded move, read once from chain state one block earlier
+  const oldestMove = featuredVault ? chartMoves[chartMoves.length - 1] : undefined;
+  const preMoveKey =
+    featuredVault && oldestMove
+      ? `${featuredVault.address.toLowerCase()}-${oldestMove.blockNumber.toString()}`
+      : null;
+  const preMoveCacheRef = useRef(
+    new Map<string, { tickLower: number; tickUpper: number }>()
+  );
+  const [preMoveRange, setPreMoveRange] = useState<{
+    key: string;
+    tickLower: number;
+    tickUpper: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!preMoveKey || !featuredVault || !oldestMove) return;
+    const cached = preMoveCacheRef.current.get(preMoveKey);
+    if (cached) {
+      setPreMoveRange({ key: preMoveKey, ...cached });
+      return;
+    }
+    let cancelled = false;
+    const blockNumber = oldestMove.blockNumber - 1n;
+    Promise.all([
+      destClient.readContract({
+        address: featuredVault.address,
+        abi: CHASER_VAULT_ABI,
+        functionName: "tickLower",
+        blockNumber,
+      }),
+      destClient.readContract({
+        address: featuredVault.address,
+        abi: CHASER_VAULT_ABI,
+        functionName: "tickUpper",
+        blockNumber,
+      }),
+    ])
+      .then(([lower, upper]) => {
+        const range = { tickLower: Number(lower), tickUpper: Number(upper) };
+        preMoveCacheRef.current.set(preMoveKey, range);
+        if (!cancelled) setPreMoveRange({ key: preMoveKey, ...range });
+      })
+      .catch(() => {
+        // the chart keeps drawing from the first move when historical state is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+    // the key already encodes the vault and block that matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preMoveKey]);
+
+  const rangeBeforeMoves =
+    preMoveRange && preMoveRange.key === preMoveKey
+      ? { tickLower: preMoveRange.tickLower, tickUpper: preMoveRange.tickUpper }
+      : null;
 
   const loPrice = tickToPrice(rangeLo, dec0, dec1);
   const hiPrice = tickToPrice(rangeHi, dec0, dec1);
@@ -532,6 +604,8 @@ export function PoolChart({
           fitNonce={fitNonce}
           vaults={state.vaults}
           moves={chartMoves}
+          rangeBeforeMoves={rangeBeforeMoves}
+          vaultsMovedByBlock={vaultsMovedByBlock}
           rangeOpenedAt={rangeOpenedAt}
           mode={seriesMode}
         />
