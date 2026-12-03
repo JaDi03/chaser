@@ -546,14 +546,14 @@ export function TradingViewChart({
     const container = hostRef.current;
     if (!container) return;
 
-    const bg = readCssVar("--bg", "#1c2225");
-    const textCol = readCssVar("--faint", "#87999e");
-    const gridCol = readCssVar("--chart-grid", "rgba(220, 240, 238, 0.08)");
-    const borderCol = readCssVar("--border-soft", "rgba(220, 240, 238, 0.095)");
+    const bg = readCssVar("--bg", "#1a1713");
+    const textCol = readCssVar("--faint", "#a89e91");
+    const gridCol = readCssVar("--chart-grid", "rgba(246, 236, 220, 0.08)");
+    const borderCol = readCssVar("--border-soft", "rgba(246, 236, 220, 0.095)");
     const accent = readCssVar("--accent", "#5eead4");
     const ok = readCssVar("--ok", "#34d399");
     const neg = readCssVar("--neg", "#f87171");
-    const priceLine = readCssVar("--price-line", "#f8fafc");
+    const priceLine = readCssVar("--price-line", "#f6f3ec");
 
     const chart = createChart(container, {
       width: Math.max(container.clientWidth, 300),
@@ -576,13 +576,13 @@ export function TradingViewChart({
           color: borderCol,
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: readCssVar("--elev", "#2b3438"),
+          labelBackgroundColor: readCssVar("--elev", "#302b25"),
         },
         horzLine: {
           color: borderCol,
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: readCssVar("--elev", "#2b3438"),
+          labelBackgroundColor: readCssVar("--elev", "#302b25"),
         },
       },
       rightPriceScale: {
@@ -656,14 +656,14 @@ export function TradingViewChart({
     });
     const upTrigSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
-      color: readCssVar("--trigger-line", "rgba(220, 240, 238, 0.34)"),
+      color: readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)"),
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       title: "Upper Trigger",
     });
     const dnTrigSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
-      color: readCssVar("--trigger-line", "rgba(220, 240, 238, 0.34)"),
+      color: readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)"),
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       title: "Lower Trigger",
@@ -738,11 +738,11 @@ export function TradingViewChart({
     const series = seriesRef.current;
     if (!chart || !series) return;
 
-    const bg = readCssVar("--bg", "#1c2225");
-    const textCol = readCssVar("--faint", "#87999e");
-    const gridCol = readCssVar("--chart-grid", "rgba(220, 240, 238, 0.08)");
-    const borderCol = readCssVar("--border-soft", "rgba(220, 240, 238, 0.095)");
-    const elev = readCssVar("--elev", "#2b3438");
+    const bg = readCssVar("--bg", "#1a1713");
+    const textCol = readCssVar("--faint", "#a89e91");
+    const gridCol = readCssVar("--chart-grid", "rgba(246, 236, 220, 0.08)");
+    const borderCol = readCssVar("--border-soft", "rgba(246, 236, 220, 0.095)");
+    const elev = readCssVar("--elev", "#302b25");
 
     chart.applyOptions({
       layout: {
@@ -763,7 +763,7 @@ export function TradingViewChart({
 
     if (mode === "area") {
       (series as ISeriesApi<"Area">).applyOptions({
-        lineColor: readCssVar("--price-line", "#f8fafc"),
+        lineColor: readCssVar("--price-line", "#f6f3ec"),
         topColor: readCssVar("--range-fill-top", "rgba(86, 194, 245, 0.18)"),
         crosshairMarkerBackgroundColor: readCssVar("--accent", "#5eead4"),
       });
@@ -798,10 +798,10 @@ export function TradingViewChart({
 
     const rangeCol = inRange
       ? readCssVar("--range-edge", "#56c2f5")
-      : readCssVar("--muted", "#a3b3b8");
+      : readCssVar("--muted", "#c0b8ab");
     const warnCol = readCssVar("--warn", "#fbbf24");
     const accentCol = readCssVar("--accent", "#5eead4");
-    const trigCol = readCssVar("--trigger-line", "rgba(220, 240, 238, 0.34)");
+    const trigCol = readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)");
 
     // Build stepped historical range/trigger timeline and numbered rebalance dots
     const { segments, snappedMoves, activeRangeStartTime } =
