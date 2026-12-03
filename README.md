@@ -6,6 +6,15 @@ Chaser keeps a Uniswap v4 liquidity position near the price without anyone watch
 every swap of the pool, and when a trend has clearly left the position behind, the owner's vault moves its liquidity
 next to the price. The move never swaps tokens. Built for the Reactive Omni Buildathon, track **Set It and Forget It**.
 
+## For judges
+
+| Criterion | Where to check it |
+| --- | --- |
+| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. Nineteen moves so far, up and down. |
+| Integration | [How Reactive Network is used](#how-reactive-network-is-used): the Reactive contract keeps each vault's range and confirmation timer as state and is the only thing that can move a vault. |
+| Usefulness | [The problem](#the-problem) and [Why the move never swaps](#why-the-move-never-swaps): no keeper, no swap to sandwich, no swap fee or price impact, and the tradeoff stated. |
+| Craft | `forge test` (126 tests, fork tests on the real Uniswap v4 deployment) and CI on every pull request. See [Try it locally](#try-it-locally). |
+
 ## Proof it runs
 
 Deployed on Unichain Sepolia (chain 1301), watched from Reactive Lasna (chain 5318007).
