@@ -46,7 +46,8 @@
   --trigger-line: rgba(246, 236, 220, 0.34);
   --range-out-fill: rgba(246, 243, 236, 0.045);
   --range-out-edge: rgba(246, 236, 220, 0.28);
-  --range-past-fill: rgba(246, 236, 220, 0.075);
+  --range-past-fill: rgba(246, 236, 220, 0.05);
+  --chart-bg: #121010;
   --depth-bar: rgba(246, 236, 220, 0.13);
   --depth-bar-in: rgba(94, 234, 212, 0.36);
   --tag-bg: #24201c;
@@ -107,7 +108,8 @@
   --trigger-line: rgba(33, 26, 20, 0.34);
   --range-out-fill: rgba(33, 26, 20, 0.04);
   --range-out-edge: rgba(33, 26, 20, 0.26);
-  --range-past-fill: rgba(33, 26, 20, 0.065);
+  --range-past-fill: rgba(33, 26, 20, 0.05);
+  --chart-bg: #fdfaf6;
   --depth-bar: rgba(33, 26, 20, 0.10);
   --depth-bar-in: rgba(13, 148, 136, 0.28);
   --tag-bg: #fdfaf6;

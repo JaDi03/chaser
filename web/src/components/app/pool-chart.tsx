@@ -57,6 +57,8 @@ export function PoolChart({
   const [timeframeSec, setTimeframeSec] = useState<ChartTimeframe>(300);
   const [showDepth, setShowDepth] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
+  const [showRanges, setShowRanges] = useState(true);
+  const [showRebalances, setShowRebalances] = useState(true);
   const [fitNonce, setFitNonce] = useState(0);
   const connectionKey = `${connection.address ?? "none"}-${connection.chainId ?? 0}`;
   const [swapUi, setSwapUi] = useState<{
@@ -445,6 +447,27 @@ export function PoolChart({
             ))}
           </div>
 
+          {(
+            [
+              { label: "Ranges", checked: showRanges, set: setShowRanges },
+              { label: "Rebalances", checked: showRebalances, set: setShowRebalances },
+            ] as const
+          ).map((layer) => (
+            <label
+              key={layer.label}
+              className="inline-flex items-center gap-1.5 cursor-pointer select-none"
+              style={{ color: layer.checked ? "var(--ink)" : "var(--muted)" }}
+            >
+              <input
+                type="checkbox"
+                checked={layer.checked}
+                onChange={(e) => layer.set(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              <span>{layer.label}</span>
+            </label>
+          ))}
+
           <label
             className="inline-flex items-center gap-1.5 cursor-pointer select-none"
             style={{ color: showDepth ? "var(--ink)" : "var(--muted)" }}
@@ -600,6 +623,8 @@ export function PoolChart({
           movedDown={movedDown}
           showDepth={showDepth}
           showVolume={showVolume}
+          showRanges={showRanges}
+          showRebalances={showRebalances}
           timeframeSec={timeframeSec}
           fitNonce={fitNonce}
           vaults={state.vaults}
@@ -656,18 +681,16 @@ export function PoolChart({
             <span>Earning range</span>
           </span>
           <span className="inline-flex items-center gap-1.5 font-sans">
-            <span
-              className="h-3 w-px shrink-0"
-              style={{ backgroundColor: "var(--muted)" }}
-            />
-            <span>Past rebalance</span>
+            <span aria-hidden="true" style={{ color: "var(--faint)" }}>
+              ▲ ▼
+            </span>
+            <span>Rebalance: range moved up / down</span>
           </span>
           <span className="inline-flex items-center gap-1.5 font-sans">
-            <span
-              className="h-3 w-px shrink-0"
-              style={{ backgroundColor: "var(--accent)" }}
-            />
-            <span>Latest rebalance</span>
+            <span aria-hidden="true" style={{ color: "var(--accent)" }}>
+              ▲
+            </span>
+            <span>Latest</span>
           </span>
           <span>
             Holding: {holdingSplit.p0}% {sym0} / {holdingSplit.p1}% {sym1}

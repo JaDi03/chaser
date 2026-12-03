@@ -13,9 +13,9 @@ import {
   createChart,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesPrimitive,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { RefreshCw } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import type {
   LiveVaultData,
@@ -57,6 +57,8 @@ interface TradingViewChartProps {
   movedDown: boolean;
   showDepth: boolean;
   showVolume: boolean;
+  showRanges: boolean;
+  showRebalances: boolean;
   timeframeSec: ChartTimeframe;
   fitNonce: number;
   vaults: LiveVaultData[];
@@ -65,6 +67,18 @@ interface TradingViewChartProps {
   vaultsMovedByBlock: Map<string, number>;
   rangeOpenedAt: number;
   mode: ChartSeriesMode;
+}
+
+// 1 range moved up, -1 down, 2 both inside one grouped marker, 0 unknown
+type MoveDirection = -1 | 0 | 1 | 2;
+
+interface RebalanceInfo {
+  direction: MoveDirection;
+  vaults: number;
+  prevLo: number | null;
+  prevHi: number | null;
+  newLo: number;
+  newHi: number;
 }
 
 interface OverlayGeometry {
@@ -76,12 +90,8 @@ interface OverlayGeometry {
     height: number;
     active: boolean;
   }>;
-  rebalances: Array<{
-    key: number;
-    x: number;
-    vaultsMoved: number;
-    latest: boolean;
-  }>;
+  triggers: { left: number; upY: number | null; dnY: number | null } | null;
+  rebalanceArrows: Array<{ key: number; x: number; y: number; direction: MoveDirection; latest: boolean }>;
   depthBars: Array<{
     key: number;
     top: number;
@@ -91,6 +101,15 @@ interface OverlayGeometry {
   }>;
   plotHeight: number;
   rightAxisWidth: number;
+}
+
+function formatMarkerTime(sec: number): string {
+  return new Date(sec * 1000).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function readCssVar(name: string, fallback: string): string {
@@ -228,8 +247,8 @@ function buildOhlcAndVolume(
       value: c.volume,
       color:
         c.close >= c.open
-          ? "rgba(52, 211, 153, 0.34)"
-          : "rgba(248, 113, 113, 0.34)",
+          ? "rgba(52, 211, 153, 0.2)"
+          : "rgba(248, 113, 113, 0.2)",
     });
     metaByTime.set(t, c);
   }
@@ -278,6 +297,7 @@ function buildSteppedTimeline({
         tickLower: number;
         tickUpper: number;
         blockNumber: string;
+        direction: MoveDirection;
       }>,
       activeRangeStartTime: null as number | null,
     };
@@ -315,18 +335,33 @@ function buildSteppedTimeline({
           : 1
     );
 
+  // Each move is compared with the same vault's previous range to know whether it moved up or down
+  const directionOf = new Map<VaultMoveRecord, MoveDirection>();
+  const singleVault = new Set(moves.map((mv) => mv.vault.toLowerCase())).size === 1;
+  const prevLowerByVault = new Map<string, number>();
+  for (const mv of [...moves].sort((a, b) => (a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : 0))) {
+    const key = mv.vault.toLowerCase();
+    const prev =
+      prevLowerByVault.get(key) ?? (singleVault && rangeBeforeMoves ? rangeBeforeMoves.tickLower : undefined);
+    directionOf.set(mv, prev === undefined || prev === mv.tickLower ? 0 : mv.tickLower > prev ? 1 : -1);
+    prevLowerByVault.set(key, mv.tickLower);
+  }
+
   // Deduplicate moves snapping into the same candle bucket (keep latest move in that candle)
   const snappedByTime = new Map<
     number,
-    { time: number; tickLower: number; tickUpper: number; blockNumber: string }
+    { time: number; tickLower: number; tickUpper: number; blockNumber: string; direction: MoveDirection }
   >();
   for (const mv of inWindowMoves) {
     const t = snapToSeriesTime(mv.timestampSec);
+    const prev = snappedByTime.get(t);
+    const dir = directionOf.get(mv) ?? 0;
     snappedByTime.set(t, {
       time: t,
       tickLower: mv.tickLower,
       tickUpper: mv.tickUpper,
       blockNumber: mv.blockNumber.toString(),
+      direction: prev && prev.direction !== dir ? 2 : dir,
     });
   }
   const snappedMoves = Array.from(snappedByTime.values()).sort(
@@ -425,6 +460,8 @@ export function TradingViewChart({
   movedDown,
   showDepth,
   showVolume,
+  showRanges,
+  showRebalances,
   timeframeSec,
   fitNonce,
   vaults,
@@ -448,9 +485,17 @@ export function TradingViewChart({
   const metaByTimeRef = useRef<Map<number, CandleLegend>>(new Map());
 
   const [hoveredLegend, setHoveredLegend] = useState<CandleLegend | null>(null);
+  const [hoveredRebalance, setHoveredRebalance] = useState<
+    (RebalanceInfo & { time: number; left: number; close: number | null }) | null
+  >(null);
+  // the view is fitted once per series (chart type and timeframe), so a live update never undoes the user's zoom
+  const fittedSeriesKeyRef = useRef<string | null>(null);
+  const seriesTimesRef = useRef<number[]>([]);
+  const rebalanceInfoRef = useRef(new Map<number, RebalanceInfo>());
   const [overlay, setOverlay] = useState<OverlayGeometry>({
     rangeBoxes: [],
-    rebalances: [],
+    triggers: null,
+    rebalanceArrows: [],
     depthBars: [],
     plotHeight: 0,
     rightAxisWidth: 72,
@@ -489,8 +534,8 @@ export function TradingViewChart({
         value: pt.volume,
         color:
           pt.value >= prev
-            ? "rgba(52, 211, 153, 0.34)"
-            : "rgba(248, 113, 113, 0.34)",
+            ? "rgba(52, 211, 153, 0.2)"
+            : "rgba(248, 113, 113, 0.2)",
       };
     });
   }, [candleVolumeBars, mode, rawPoints]);
@@ -579,7 +624,7 @@ export function TradingViewChart({
     const container = hostRef.current;
     if (!container) return;
 
-    const bg = readCssVar("--bg", "#1a1713");
+    const bg = readCssVar("--chart-bg", "#121010");
     const textCol = readCssVar("--faint", "#c1b7aa");
     const gridCol = readCssVar("--chart-grid", "rgba(246, 236, 220, 0.08)");
     const borderCol = readCssVar("--border-soft", "rgba(246, 236, 220, 0.095)");
@@ -600,7 +645,7 @@ export function TradingViewChart({
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: gridCol },
+        vertLines: { visible: false },
         horzLines: { color: gridCol },
       },
       crosshair: {
@@ -678,36 +723,43 @@ export function TradingViewChart({
       ...stepLineBase,
       color: readCssVar("--range-edge", "#56c2f5"),
       lineVisible: false,
-      title: "Range High",
+      title: "",
     });
     const rangeLowSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
       color: readCssVar("--range-edge", "#56c2f5"),
       lineVisible: false,
-      title: "Range Low",
+      title: "",
     });
     const upTrigSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
-      color: readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)"),
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      title: "Upper Trigger",
+      color: readCssVar("--warn", "#fbbf24"),
+      lineVisible: false,
+      title: "",
     });
     const dnTrigSeries = chart.addSeries(LineSeries, {
       ...stepLineBase,
-      color: readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)"),
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      title: "Lower Trigger",
+      color: readCssVar("--warn", "#fbbf24"),
+      lineVisible: false,
+      title: "",
     });
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.time || typeof param.time !== "number") {
         setHoveredLegend(null);
+        setHoveredRebalance(null);
         return;
       }
       const meta = metaByTimeRef.current.get(param.time) ?? null;
       setHoveredLegend(meta);
+      const info = rebalanceInfoRef.current.get(param.time);
+      if (!info || !param.point) {
+        setHoveredRebalance(null);
+        return;
+      }
+      const width = container.clientWidth;
+      const left = param.point.x + 252 > width ? Math.max(0, param.point.x - 252) : param.point.x + 12;
+      setHoveredRebalance({ ...info, time: param.time, left, close: meta?.close ?? null });
     });
 
     chartRef.current = chart;
@@ -765,7 +817,7 @@ export function TradingViewChart({
     const series = seriesRef.current;
     if (!chart || !series) return;
 
-    const bg = readCssVar("--bg", "#1a1713");
+    const bg = readCssVar("--chart-bg", "#121010");
     const textCol = readCssVar("--faint", "#c1b7aa");
     const gridCol = readCssVar("--chart-grid", "rgba(246, 236, 220, 0.08)");
     const borderCol = readCssVar("--border-soft", "rgba(246, 236, 220, 0.095)");
@@ -777,7 +829,7 @@ export function TradingViewChart({
         textColor: textCol,
       },
       grid: {
-        vertLines: { color: gridCol },
+        vertLines: { visible: false },
         horzLines: { color: gridCol },
       },
       crosshair: {
@@ -808,6 +860,8 @@ export function TradingViewChart({
     }
   }, [mode, theme]);
 
+  const hasHistory = history.length > 0;
+
   // Sync live series data, Range High/Low & Trigger price lines, and overlay coordinates
   useEffect(() => {
     const chart = chartRef.current;
@@ -816,18 +870,45 @@ export function TradingViewChart({
     if (!chart || !series || !container) return;
 
     const seriesPoints = mode === "candles" ? candlePoints : areaPoints;
+    const seriesKey = `${mode}-${timeframeSec}`;
+
+    // The chart keeps its view by bar index, so bars added in the middle (older blocks filled in) would shift it.
+    // The view is re-anchored on the bar at its right edge; a view resting on the newest bar keeps following new bars.
+    const timeScale = chart.timeScale();
+    const keepView = fittedSeriesKeyRef.current === seriesKey;
+    const prevLogical = keepView ? timeScale.getVisibleLogicalRange() : null;
+    const prevTimes = seriesTimesRef.current;
+    const prevLastIndex = prevTimes.length - 1;
+
     if (mode === "candles") {
       (series as ISeriesApi<"Candlestick">).setData(candlePoints);
     } else {
       (series as ISeriesApi<"Area">).setData(areaPoints);
     }
     volumeSeriesRef.current?.setData(activeVolumeBars);
+    const newTimes = seriesPoints.map((pt) => Number(pt.time));
+    seriesTimesRef.current = newTimes;
+
+    if (prevLogical && prevLastIndex >= 0 && newTimes.length > 0) {
+      let shift: number;
+      if (prevLogical.to >= prevLastIndex) {
+        shift = newTimes.length - 1 - prevLastIndex;
+      } else {
+        const oldIndex = Math.max(0, Math.floor(prevLogical.to));
+        const anchorTime = prevTimes[oldIndex];
+        let newIndex = 0;
+        while (newIndex + 1 < newTimes.length && newTimes[newIndex + 1] <= anchorTime) newIndex += 1;
+        shift = newIndex - oldIndex;
+      }
+      if (shift !== 0) {
+        timeScale.setVisibleLogicalRange({ from: prevLogical.from + shift, to: prevLogical.to + shift });
+      }
+    }
 
     const rangeCol = inRange
       ? readCssVar("--range-edge", "#56c2f5")
       : readCssVar("--muted", "#dad2c4");
     const warnCol = readCssVar("--warn", "#fbbf24");
-    const trigCol = readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)");
 
     // Build the stepped range/trigger timeline and the rebalance markers
     const { segments, snappedMoves, activeRangeStartTime } =
@@ -847,16 +928,31 @@ export function TradingViewChart({
 
     rangeHighSeriesRef.current?.applyOptions({ color: rangeCol });
     rangeLowSeriesRef.current?.applyOptions({ color: rangeCol });
-    upTrigSeriesRef.current?.applyOptions({
-      color: movedUp ? warnCol : trigCol,
-      lineWidth: movedUp ? 2 : 1,
-      title: movedUp ? "Trigger Hit" : "Upper Trigger",
+    upTrigSeriesRef.current?.applyOptions({ color: warnCol, lastValueVisible: showRanges });
+    dnTrigSeriesRef.current?.applyOptions({ color: warnCol, lastValueVisible: showRanges });
+    rangeHighSeriesRef.current?.applyOptions({ lastValueVisible: showRanges });
+    rangeLowSeriesRef.current?.applyOptions({ lastValueVisible: showRanges });
+
+    // Each rebalance sits by its candle: an up arrow under it when the range moved up, a down arrow above it when down
+    const info = new Map<number, RebalanceInfo>();
+    const barExtent = new Map<number, { high: number; low: number }>();
+    for (const pt of seriesPoints) {
+      const extent = "high" in pt ? { high: pt.high, low: pt.low } : { high: pt.value, low: pt.value };
+      barExtent.set(Number(pt.time), extent);
+    }
+    snappedMoves.forEach((sm) => {
+      const segIdx = segments.findIndex((seg) => Number(seg.time) === sm.time);
+      const prevSeg = segIdx > 0 ? segments[segIdx - 1] : null;
+      info.set(sm.time, {
+        direction: sm.direction,
+        vaults: vaultsMovedByBlock.get(sm.blockNumber) ?? 1,
+        prevLo: prevSeg ? prevSeg.lo : null,
+        prevHi: prevSeg ? prevSeg.hi : null,
+        newLo: tickToPrice(sm.tickLower, decimals0, decimals1),
+        newHi: tickToPrice(sm.tickUpper, decimals0, decimals1),
+      });
     });
-    dnTrigSeriesRef.current?.applyOptions({
-      color: movedDown ? warnCol : trigCol,
-      lineWidth: movedDown ? 2 : 1,
-      title: movedDown ? "Trigger Hit" : "Lower Trigger",
-    });
+    rebalanceInfoRef.current = showRebalances ? info : new Map();
 
     rangeHighSeriesRef.current?.setData(
       segments.map((s) => ({ time: s.time, value: s.hi }))
@@ -887,7 +983,11 @@ export function TradingViewChart({
       },
     });
 
-    chart.timeScale().fitContent();
+    // the placeholder drawn before any history loads never counts as the first fit
+    if (hasHistory && fittedSeriesKeyRef.current !== seriesKey) {
+      chart.timeScale().fitContent();
+      fittedSeriesKeyRef.current = seriesKey;
+    }
 
     const syncOverlay = () => {
       const plotHeight = Math.max(container.clientHeight - 28, 0);
@@ -931,17 +1031,18 @@ export function TradingViewChart({
         });
       }
 
-      const rebalances: OverlayGeometry["rebalances"] = [];
-      snappedMoves.forEach((sm, idx) => {
-        const x = xOf(sm.time);
-        if (x === null) return;
-        rebalances.push({
-          key: sm.time,
-          x: Math.round(x),
-          vaultsMoved: vaultsMovedByBlock.get(sm.blockNumber) ?? 1,
-          latest: idx === snappedMoves.length - 1,
-        });
-      });
+      const yIn = (price: number) => {
+        const y = series.priceToCoordinate(price);
+        return y === null || y < 0 || y > plotHeight ? null : y;
+      };
+      const triggers: OverlayGeometry["triggers"] =
+        activeY !== null || activeRangeStartTime !== null
+          ? {
+              left: activeX !== null ? Math.max(0, Math.round(activeX)) : 0,
+              upY: yIn(upTrigPrice),
+              dnY: yIn(dnTrigPrice),
+            }
+          : null;
 
       const depthBars: OverlayGeometry["depthBars"] = [];
       if (showDepth) {
@@ -963,23 +1064,65 @@ export function TradingViewChart({
         }
       }
 
-      setOverlay({
+      // arrows keep a small gap from the wick so they read as their own mark
+      const ARROW_GAP_PX = 8;
+      const ARROW_SIZE_PX = 9;
+      const rebalanceArrows: OverlayGeometry["rebalanceArrows"] = [];
+      if (showRebalances) {
+        snappedMoves.forEach((sm, idx) => {
+          const x = xOf(sm.time);
+          const extent = barExtent.get(sm.time);
+          if (x === null || !extent) return;
+          const above = sm.direction === -1;
+          const edge = series.priceToCoordinate(above ? extent.high : extent.low);
+          if (edge === null) return;
+          const y = above ? edge - ARROW_GAP_PX - ARROW_SIZE_PX : edge + ARROW_GAP_PX;
+          if (y < 0 || y > plotHeight - ARROW_SIZE_PX) return;
+          rebalanceArrows.push({
+            key: sm.time,
+            x: Math.round(x),
+            y: Math.round(y),
+            direction: sm.direction,
+            latest: idx === snappedMoves.length - 1,
+          });
+        });
+      }
+
+      const next = {
         rangeBoxes,
-        rebalances,
+        triggers,
+        rebalanceArrows,
         depthBars,
         plotHeight,
         rightAxisWidth,
-      });
+      };
+      const signature = JSON.stringify(next);
+      if (signature === lastSignature) return;
+      lastSignature = signature;
+      setOverlay(next);
     };
 
-    const rafId = window.requestAnimationFrame(syncOverlay);
-    chart.timeScale().subscribeVisibleLogicalRangeChange(syncOverlay);
-    const resizeObs = new ResizeObserver(syncOverlay);
+    let lastSignature = "";
+    let frame = 0;
+    const scheduleSync = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        syncOverlay();
+      });
+    };
+    // The chart calls this on every viewport change, including a stretched or dragged price axis
+    const viewportWatcher: ISeriesPrimitive = { updateAllViews: scheduleSync };
+    series.attachPrimitive(viewportWatcher);
+    scheduleSync();
+    chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleSync);
+    const resizeObs = new ResizeObserver(scheduleSync);
     resizeObs.observe(container);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      chart.timeScale().unsubscribeVisibleLogicalRangeChange(syncOverlay);
+      window.cancelAnimationFrame(frame);
+      series.detachPrimitive(viewportWatcher);
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(scheduleSync);
       resizeObs.disconnect();
     };
   }, [
@@ -989,6 +1132,7 @@ export function TradingViewChart({
     decimals0,
     decimals1,
     dnTrigPrice,
+    hasHistory,
     hiPrice,
     inRange,
     loPrice,
@@ -1000,6 +1144,8 @@ export function TradingViewChart({
     rangeOpenedAt,
     rawDepthBins,
     showDepth,
+    showRanges,
+    showRebalances,
     theme,
     timeframeSec,
     upTrigPrice,
@@ -1096,6 +1242,38 @@ export function TradingViewChart({
         </div>
       )}
 
+      {hoveredRebalance && (
+        <div
+          role="status"
+          className="pointer-events-none absolute top-10 z-30 w-60 rounded-md px-2.5 py-2 font-mono text-xs leading-relaxed"
+          style={{
+            left: `${hoveredRebalance.left}px`,
+            backgroundColor: "var(--elev)",
+            border: "1px solid var(--border)",
+            color: "var(--muted)",
+          }}
+        >
+          <div className="font-semibold" style={{ color: "var(--ink)" }}>
+            {hoveredRebalance.direction === 1
+              ? "Rebalance ▲ range moved up"
+              : hoveredRebalance.direction === -1
+                ? "Rebalance ▼ range moved down"
+                : "Rebalance: range moved"}
+          </div>
+          <div>{formatMarkerTime(hoveredRebalance.time)}</div>
+          {hoveredRebalance.vaults > 1 && <div>{hoveredRebalance.vaults} vaults moved</div>}
+          {hoveredRebalance.close !== null && <div>Price {formatPrice(hoveredRebalance.close)}</div>}
+          {hoveredRebalance.prevLo !== null && hoveredRebalance.prevHi !== null && (
+            <div>
+              Previous {formatPrice(hoveredRebalance.prevLo)} - {formatPrice(hoveredRebalance.prevHi)}
+            </div>
+          )}
+          <div>
+            New {formatPrice(hoveredRebalance.newLo)} - {formatPrice(hoveredRebalance.newHi)}
+          </div>
+        </div>
+      )}
+
       {/* Synchronized Earning Range Band & Orca-Style Liquidity Depth Overlay */}
       <div
         className="pointer-events-none absolute inset-y-0 left-0 z-10 overflow-hidden"
@@ -1104,7 +1282,7 @@ export function TradingViewChart({
           height: overlay.plotHeight > 0 ? `${overlay.plotHeight}px` : "100%",
         }}
       >
-        {overlay.rangeBoxes.map((box) => (
+        {showRanges && overlay.rangeBoxes.map((box) => (
           <div
             key={box.key}
             className={box.width === null ? "absolute right-0" : "absolute"}
@@ -1118,40 +1296,49 @@ export function TradingViewChart({
                 : inRange
                   ? "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))"
                   : "var(--range-out-fill)",
+              borderTop: box.active ? `1.5px solid ${inRange ? "var(--range-edge)" : "var(--muted)"}` : undefined,
+              borderBottom: box.active ? `1.5px solid ${inRange ? "var(--range-edge)" : "var(--muted)"}` : undefined,
             }}
           />
         ))}
 
-        {overlay.rebalances.map((rb) => (
-          <div
-            key={rb.key}
-            className="absolute inset-y-0"
-            style={{ left: `${rb.x}px` }}
+        {overlay.rebalanceArrows.map((arrow) => (
+          <svg
+            key={arrow.key}
+            className="absolute -translate-x-1/2"
+            style={{ left: `${arrow.x}px`, top: `${arrow.y}px` }}
+            width="10"
+            height="9"
+            viewBox="0 0 10 9"
+            aria-hidden="true"
           >
-            <div
-              className="absolute inset-y-0 w-px"
-              style={{
-                backgroundImage: `linear-gradient(to bottom, ${
-                  rb.latest ? "var(--accent)" : "var(--muted)"
-                } 60%, transparent 0)`,
-                backgroundSize: "1px 6px",
-                opacity: rb.latest ? 0.9 : 0.55,
-              }}
-            />
-            <span
-              className="absolute top-7 -translate-x-1/2 inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-xs font-medium"
-              style={{
-                backgroundColor: rb.latest ? "var(--accent)" : "var(--elev)",
-                color: rb.latest ? "var(--accent-ink)" : "var(--ink)",
-                border: rb.latest ? "none" : "1px solid var(--border)",
-              }}
-            >
-              <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              Rebalance
-              {rb.vaultsMoved > 1 ? ` · ${rb.vaultsMoved} vaults` : ""}
-            </span>
-          </div>
+            {arrow.direction === 1 ? (
+              <path d="M5 0 L10 9 L0 9 Z" fill={arrow.latest ? "var(--accent)" : "var(--faint)"} />
+            ) : arrow.direction === -1 ? (
+              <path d="M0 0 L10 0 L5 9 Z" fill={arrow.latest ? "var(--accent)" : "var(--faint)"} />
+            ) : (
+              <circle cx="5" cy="4.5" r="3.5" fill={arrow.latest ? "var(--accent)" : "var(--faint)"} />
+            )}
+          </svg>
         ))}
+
+        {showRanges && overlay.triggers &&
+          [
+            { key: "up", y: overlay.triggers.upY, hit: movedUp },
+            { key: "dn", y: overlay.triggers.dnY, hit: movedDown },
+          ].map((t) =>
+            t.y === null ? null : (
+              <div
+                key={t.key}
+                className="absolute right-0"
+                style={{
+                  left: `${overlay.triggers?.left ?? 0}px`,
+                  top: `${t.y}px`,
+                  borderTop: `${t.hit ? "2px solid" : "1px dashed"} var(--warn)`,
+                }}
+              />
+            )
+          )}
 
         {showDepth && (
           <div className="absolute inset-y-0 right-0 w-24 sm:w-32">
