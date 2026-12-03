@@ -46,7 +46,7 @@ export function ProofAndCta({
             >
               +$1,463
             </div>
-            <div className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+            <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Net extra return across 9 Unichain runs (+$800 ERC-20 USDC/HYPE alone)
             </div>
           </div>
@@ -55,7 +55,7 @@ export function ProofAndCta({
             <div className="num text-xl sm:text-2xl lg:text-[32px] font-medium tracking-tight">
               $0.0000214
             </div>
-            <div className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+            <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Reactive watching cost per swap (79,592 gas), shared across every vault
             </div>
           </div>
@@ -64,7 +64,7 @@ export function ProofAndCta({
             <div className="num text-xl sm:text-2xl lg:text-[32px] font-medium tracking-tight">
               13
             </div>
-            <div className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+            <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Verified on-chain vault moves across 5 Lasna reactions (2 to 4 s latency)
             </div>
           </div>
@@ -73,7 +73,7 @@ export function ProofAndCta({
             <div className="num text-xl sm:text-2xl lg:text-[32px] font-medium tracking-tight">
               126
             </div>
-            <div className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+            <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Passing Forge tests (including mainnet fork) and 930 killed mutants
             </div>
           </div>
@@ -83,9 +83,9 @@ export function ProofAndCta({
       {/* Operational Economics + Copyable Live Contracts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left 6 Cols: Open 2x2 Operational Guarantees */}
-        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8 text-xs">
+        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8 text-sm">
           <div className="pt-5 space-y-2.5 border-t" style={{ borderColor: "var(--border-soft)" }}>
-            <div className="font-mono uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
+            <div className="font-mono text-xs uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
               Batched alerts
             </div>
             <div className="space-y-1.5">
@@ -98,11 +98,11 @@ export function ProofAndCta({
 
           <div className="pt-5 space-y-2.5 border-t" style={{ borderColor: "var(--border-soft)" }}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
+              <span className="font-mono text-xs uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
                 Automatic idle stop
               </span>
               <span
-                className="rounded-sm px-2 py-0.5 font-mono text-[11px] font-medium"
+                className="rounded-sm px-2 py-0.5 font-mono text-xs font-medium"
                 style={{
                   backgroundColor: "var(--ok-soft)",
                   color: "var(--ok)",
@@ -120,7 +120,7 @@ export function ProofAndCta({
           </div>
 
           <div className="pt-5 space-y-2.5 border-t" style={{ borderColor: "var(--border-soft)" }}>
-            <div className="font-mono uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
+            <div className="font-mono text-xs uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
               Per-vault reserve
             </div>
             <div className="space-y-1.5">
@@ -133,7 +133,7 @@ export function ProofAndCta({
 
           <div className="pt-5 space-y-2.5 border-t" style={{ borderColor: "var(--border-soft)" }}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
+              <span className="font-mono text-xs uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
                 Direct custody
               </span>
               <Shield className="h-3.5 w-3.5" style={{ color: "var(--ok)" }} />
@@ -160,7 +160,7 @@ export function ProofAndCta({
           </div>
 
           <div
-            className="divide-y divide-[var(--border-soft)] border-y text-xs"
+            className="divide-y divide-[var(--border-soft)] border-y text-sm"
             style={{ borderColor: "var(--border-soft)" }}
           >
             {contracts.map((item) => (

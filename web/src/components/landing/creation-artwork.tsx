@@ -65,7 +65,7 @@ export function CreationArtwork() {
 
       {/* Open 3-column architectural caption */}
       <figcaption
-        className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-soft)] border-y text-xs"
+        className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-soft)] border-y text-sm"
         style={{
           borderColor: "var(--border-soft)",
         }}

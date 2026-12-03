@@ -433,10 +433,10 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
 
           {/* Clean Hub Caption below the outer r=78 orbital ring */}
           <div className="md:absolute md:left-1/2 md:top-[73%] md:-translate-x-1/2 z-20 text-center">
-            <div className="text-xs font-semibold tracking-tight">
+            <div className="text-sm font-semibold tracking-tight">
               Reactive Network
             </div>
-            <div className="text-xs" style={{ color: "var(--muted)" }}>
+            <div className="text-sm" style={{ color: "var(--muted)" }}>
               Shared on-chain watcher
             </div>
           </div>
@@ -540,7 +540,7 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
               {activeNode.badge}
             </span>
           </div>
-          <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+          <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
             {activeNode.description}
           </p>
         </div>

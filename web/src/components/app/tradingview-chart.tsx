@@ -580,7 +580,7 @@ export function TradingViewChart({
     if (!container) return;
 
     const bg = readCssVar("--bg", "#1a1713");
-    const textCol = readCssVar("--faint", "#a89e91");
+    const textCol = readCssVar("--faint", "#c1b7aa");
     const gridCol = readCssVar("--chart-grid", "rgba(246, 236, 220, 0.08)");
     const borderCol = readCssVar("--border-soft", "rgba(246, 236, 220, 0.095)");
     const accent = readCssVar("--accent", "#5eead4");
@@ -596,7 +596,7 @@ export function TradingViewChart({
         textColor: textCol,
         fontFamily:
           'var(--font-geist-mono), ui-monospace, "Cascadia Mono", monospace',
-        fontSize: 11,
+        fontSize: 12,
         attributionLogo: true,
       },
       grid: {
@@ -766,7 +766,7 @@ export function TradingViewChart({
     if (!chart || !series) return;
 
     const bg = readCssVar("--bg", "#1a1713");
-    const textCol = readCssVar("--faint", "#a89e91");
+    const textCol = readCssVar("--faint", "#c1b7aa");
     const gridCol = readCssVar("--chart-grid", "rgba(246, 236, 220, 0.08)");
     const borderCol = readCssVar("--border-soft", "rgba(246, 236, 220, 0.095)");
     const elev = readCssVar("--elev", "#302b25");
@@ -825,7 +825,7 @@ export function TradingViewChart({
 
     const rangeCol = inRange
       ? readCssVar("--range-edge", "#56c2f5")
-      : readCssVar("--muted", "#c0b8ab");
+      : readCssVar("--muted", "#dad2c4");
     const warnCol = readCssVar("--warn", "#fbbf24");
     const trigCol = readCssVar("--trigger-line", "rgba(246, 236, 220, 0.34)");
 

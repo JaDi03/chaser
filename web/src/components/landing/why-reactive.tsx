@@ -139,7 +139,7 @@ export function WhyReactive({ flowDiagram }: { flowDiagram: ReactNode }) {
             <h3 className="text-sm sm:text-base font-medium tracking-tight">
               {pillar.title}
             </h3>
-            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               {pillar.body}
             </p>
           </div>
