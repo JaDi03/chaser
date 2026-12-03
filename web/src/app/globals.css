@@ -210,9 +210,11 @@ body {
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
-.chaser-btn:hover {
-  background-color: var(--elev);
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .chaser-btn:hover {
+    background-color: var(--elev);
+    border-color: var(--border-strong);
+  }
 }
 
 .chaser-btn:active {
@@ -228,9 +230,11 @@ body {
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
-.chaser-cta:hover {
-  background-color: var(--cta-hover);
-  border-color: var(--cta-hover);
+@media (hover: hover) {
+  .chaser-cta:hover {
+    background-color: var(--cta-hover);
+    border-color: var(--cta-hover);
+  }
 }
 
 .chaser-cta:active {
@@ -249,8 +253,10 @@ body {
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.chaser-tab-pill:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .chaser-tab-pill:hover {
+    color: var(--ink);
+  }
 }
 
 .chaser-tab-pill[aria-selected="true"] {
@@ -265,9 +271,11 @@ body {
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.chaser-proof-strip:hover {
-  background-color: var(--elev-hover);
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .chaser-proof-strip:hover {
+    background-color: var(--elev-hover);
+    border-color: var(--border-strong);
+  }
 }
 
 .chaser-link {
@@ -278,8 +286,10 @@ body {
   transition: text-decoration-color 120ms ease, opacity 120ms ease;
 }
 
-.chaser-link:hover {
-  text-decoration-color: var(--ink);
+@media (hover: hover) {
+  .chaser-link:hover {
+    text-decoration-color: var(--ink);
+  }
 }
 
 :focus-visible {

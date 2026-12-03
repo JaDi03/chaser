@@ -81,7 +81,7 @@ export function AppHeader({
                   <span>{tab.label}</span>
                   {tab.id === "portfolio" && (
                     <span
-                      className="num rounded-full px-1.5 py-0 font-mono text-[11px] font-semibold"
+                      className="num rounded-full px-1.5 py-0 font-mono text-xs font-semibold"
                       style={{
                         backgroundColor: "var(--accent-soft)",
                         color: "var(--accent)",
@@ -105,7 +105,7 @@ export function AppHeader({
         {/* Right: Network + Theme + Wallet */}
         <div className="flex items-center gap-2">
           <span
-            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[11px]"
+            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs"
             style={{ color: "var(--muted)" }}
           >
             <span
@@ -179,7 +179,7 @@ export function AppHeader({
               <span>{tab.label}</span>
               {tab.id === "portfolio" && (
                 <span
-                  className="num rounded-full px-1.5 font-mono text-[11px] font-semibold"
+                  className="num rounded-full px-1.5 font-mono text-xs font-semibold"
                   style={{
                     backgroundColor: "var(--accent-soft)",
                     color: "var(--accent)",

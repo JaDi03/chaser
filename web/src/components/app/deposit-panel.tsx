@@ -485,9 +485,10 @@ export function DepositPanel({
 
   return (
     <aside
-      className="flex flex-col lg:sticky lg:top-14"
+      className="flex flex-col lg:sticky lg:top-14 lg:border-l lg:border-b lg:rounded-bl-xl"
       style={{
         backgroundColor: "var(--surface)",
+        borderColor: "var(--border-soft)",
       }}
     >
       {/* Sidebar Header */}
@@ -498,7 +499,7 @@ export function DepositPanel({
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Create Position</h2>
           <span
-            className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[11px] font-medium"
+            className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-xs font-medium"
             style={{
               backgroundColor: "var(--accent-soft)",
               color: "var(--accent)",
@@ -545,14 +546,14 @@ export function DepositPanel({
         style={{ borderBottom: "1px solid var(--border-soft)" }}
       >
         <div
-          className="text-[11px] font-mono uppercase tracking-[0.08em]"
+          className="text-xs font-mono uppercase tracking-[0.08em]"
           style={{ color: "var(--faint)" }}
         >
           Deposit Amount
         </div>
 
         <div
-          className="pb-3 space-y-1"
+          className="pb-3 space-y-1 transition-shadow duration-150 focus-within:shadow-[0_2px_0_0_var(--accent)]"
           style={{ borderBottom: "1px solid var(--border-soft)" }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -622,7 +623,7 @@ export function DepositPanel({
       >
         <div className="flex items-center justify-between">
           <span
-            className="font-mono text-[11px] uppercase tracking-[0.08em]"
+            className="font-mono text-xs uppercase tracking-[0.08em]"
             style={{ color: "var(--faint)" }}
           >
             Fixed {rangeHalfPct} Strategy
@@ -665,7 +666,7 @@ export function DepositPanel({
         </div>
 
         <div
-          className="flex items-center justify-between gap-2 pt-2 text-[11px]"
+          className="flex items-center justify-between gap-2 pt-2 text-xs"
           style={{
             borderTop: "1px solid var(--border-soft)",
             color: "var(--faint)",

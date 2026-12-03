@@ -45,7 +45,7 @@ export function ChaserApp({ network }: ChaserAppProps) {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col"
+      className="min-h-dvh w-full flex flex-col"
       style={{ backgroundColor: "var(--bg)" }}
     >
       <AppHeader

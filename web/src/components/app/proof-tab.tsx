@@ -332,7 +332,7 @@ export function ProofTab({ network, onBackToPool }: ProofTabProps) {
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-medium">{item.label}</span>
                   <span
-                    className="text-[11px] shrink-0"
+                    className="text-xs shrink-0"
                     style={{ color: "var(--muted)" }}
                   >
                     {item.networkLabel}

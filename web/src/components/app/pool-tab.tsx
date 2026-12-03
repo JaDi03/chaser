@@ -90,7 +90,7 @@ export function PoolTab({
             {sym0} / {sym1}
           </h1>
           <span
-            className="rounded px-1.5 py-0.5 font-mono text-[11px]"
+            className="rounded px-1.5 py-0.5 font-mono text-xs"
             style={{
               backgroundColor: "var(--elev)",
               color: "var(--muted)",
@@ -99,7 +99,7 @@ export function PoolTab({
             Uniswap v4 · {feePercent}%
           </span>
           <span
-            className="num rounded-full px-2 py-0.5 text-[11px] font-medium"
+            className="num rounded-full px-2 py-0.5 text-xs font-medium"
             style={{
               backgroundColor: statusPill.bg,
               color: statusPill.color,
@@ -111,13 +111,13 @@ export function PoolTab({
 
         <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-xs">
           <div>
-            <div className="text-[11px]" style={{ color: "var(--faint)" }}>
+            <div className="text-xs" style={{ color: "var(--faint)" }}>
               Current Price
             </div>
             <div className="num font-mono font-semibold text-sm">
               {state.tick !== null ? formatPrice(currentPrice) : "..."}{" "}
               <span
-                className="font-sans text-[11px] font-normal"
+                className="font-sans text-xs font-normal"
                 style={{ color: "var(--muted)" }}
               >
                 {sym1} per {sym0}
@@ -126,13 +126,13 @@ export function PoolTab({
           </div>
 
           <div>
-            <div className="text-[11px]" style={{ color: "var(--faint)" }}>
+            <div className="text-xs" style={{ color: "var(--faint)" }}>
               Strategy
             </div>
             <div className="num font-mono font-medium text-sm">
               {rangeHalfPct}{" "}
               <span
-                className="font-sans text-[11px] font-normal"
+                className="font-sans text-xs font-normal"
                 style={{ color: "var(--muted)" }}
               >
                 · 0 swaps
@@ -141,7 +141,7 @@ export function PoolTab({
           </div>
 
           <div>
-            <div className="text-[11px]" style={{ color: "var(--faint)" }}>
+            <div className="text-xs" style={{ color: "var(--faint)" }}>
               Active Vaults
             </div>
             <div className="num font-mono font-medium text-sm">
@@ -150,7 +150,7 @@ export function PoolTab({
           </div>
 
           <div>
-            <div className="text-[11px]" style={{ color: "var(--faint)" }}>
+            <div className="text-xs" style={{ color: "var(--faint)" }}>
               Reactive Watcher
             </div>
             <div className="inline-flex items-center gap-1.5 font-medium text-sm">
@@ -199,13 +199,10 @@ export function PoolTab({
           />
         </div>
 
-        {/* Flush Right Sidebar (Single vertical divider on desktop, horizontal on mobile) */}
+        {/* Right sidebar: the panel carries its own surface so the section visibly ends below it */}
         <div
-          className="border-t lg:border-t-0 lg:border-l"
-          style={{
-            backgroundColor: "var(--surface)",
-            borderColor: "var(--border-soft)",
-          }}
+          className="border-t lg:border-t-0"
+          style={{ borderColor: "var(--border-soft)" }}
         >
           <DepositPanel
             network={network}

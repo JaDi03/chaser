@@ -586,7 +586,7 @@ export function PortfolioTab({
                     </span>
                     {!v.closed && v.tokenId > 0n && (
                       <span
-                        className="num rounded px-1.5 py-0.5 font-mono text-[11px]"
+                        className="num rounded px-1.5 py-0.5 font-mono text-xs"
                         style={{
                           backgroundColor: "var(--tag-bg)",
                           color: "var(--muted)",

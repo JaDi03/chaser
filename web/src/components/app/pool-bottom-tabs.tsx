@@ -146,7 +146,7 @@ export function PoolBottomTabs({
             <button
               type="button"
               onClick={() => setOnlyMineMoves((v) => !v)}
-              className="rounded px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer"
+              className="rounded px-2 py-0.5 font-mono text-xs transition-colors cursor-pointer"
               style={{
                 backgroundColor: onlyMineMoves ? "var(--elev)" : "transparent",
                 color: onlyMineMoves ? "var(--accent)" : "var(--muted)",
@@ -160,7 +160,7 @@ export function PoolBottomTabs({
           <button
             type="button"
             onClick={onJumpToProof}
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] transition-colors hover:text-[var(--ink)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 font-mono text-xs transition-colors hover:text-[var(--ink)] cursor-pointer"
             style={{ color: "var(--muted)" }}
           >
             <span
@@ -253,7 +253,7 @@ export function PoolBottomTabs({
                           </span>
                         )}
                         <span
-                          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                          className="rounded-full px-2 py-0.5 text-xs font-medium"
                           style={{
                             backgroundColor: badge.bg,
                             color: badge.color,
@@ -263,7 +263,7 @@ export function PoolBottomTabs({
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11px]">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs">
                         <span>
                           <span style={{ color: "var(--faint)" }}>Range </span>
                           {formatPrice(tickToPrice(v.tickLower, dec0, dec1))} -{" "}
@@ -334,7 +334,7 @@ export function PoolBottomTabs({
                     >
                       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                         <span
-                          className="num inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold"
+                          className="num inline-flex items-center gap-1.5 font-mono text-xs font-semibold"
                           style={{
                             color: isLatest ? "var(--accent)" : "var(--warn)",
                           }}
@@ -350,13 +350,13 @@ export function PoolBottomTabs({
                           <span>#{moveNumber}</span>
                         </span>
                         <span
-                          className="num font-mono text-[11px]"
+                          className="num font-mono text-xs"
                           style={{ color: "var(--muted)" }}
                         >
                           {formatAge(nowSec - m.timestampSec)}
                         </span>
                         <span
-                          className="rounded px-1.5 py-0.5 font-mono text-[11px]"
+                          className="rounded px-1.5 py-0.5 font-mono text-xs"
                           style={{
                             backgroundColor: "var(--accent-soft)",
                             color: "var(--accent)",
@@ -381,7 +381,7 @@ export function PoolBottomTabs({
                         )}
                         {isMine && (
                           <span
-                            className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                            className="rounded-full px-2 py-0.5 text-xs font-medium"
                             style={{
                               backgroundColor: "var(--ok-soft)",
                               color: "var(--ok)",
@@ -392,7 +392,7 @@ export function PoolBottomTabs({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs">
                         <span>
                           <span style={{ color: "var(--faint)" }}>
                             New range{" "}
@@ -468,7 +468,7 @@ export function PoolBottomTabs({
                           </span>
                         )}
                         <span
-                          className="rounded-full px-2 py-0.5 text-[11px]"
+                          className="rounded-full px-2 py-0.5 text-xs"
                           style={{
                             backgroundColor: "var(--elev)",
                             color: "var(--muted)",
@@ -479,7 +479,7 @@ export function PoolBottomTabs({
                       </div>
 
                       <span
-                        className="font-mono text-[11px]"
+                        className="font-mono text-xs"
                         style={{ color: "var(--faint)" }}
                       >
                         Last range{" "}
