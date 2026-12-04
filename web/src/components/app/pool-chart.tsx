@@ -698,7 +698,7 @@ export function PoolChart({
                 className="h-3 w-4 shrink-0 rounded-sm"
                 style={{
                   background:
-                    "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))",
+                    "linear-gradient(180deg, var(--band-in-top), var(--band-in-bot))",
                 }}
               />
               <span>Your range</span>

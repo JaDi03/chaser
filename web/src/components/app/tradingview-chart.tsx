@@ -1307,10 +1307,10 @@ export function TradingViewChart({
               background: !box.active
                 ? "var(--band-past-fill)"
                 : inRange
-                  ? "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))"
-                  : "var(--range-out-fill)",
-              borderTop: box.active ? `1.5px solid ${inRange ? "var(--range-edge)" : "var(--muted)"}` : undefined,
-              borderBottom: box.active ? `1.5px solid ${inRange ? "var(--range-edge)" : "var(--muted)"}` : undefined,
+                  ? "linear-gradient(180deg, var(--band-in-top), var(--band-in-bot))"
+                  : "var(--band-out-fill)",
+              borderTop: box.active && inRange ? "2px solid var(--range-edge)" : undefined,
+              borderBottom: box.active && inRange ? "2px solid var(--range-edge)" : undefined,
             }}
           />
         ))}
