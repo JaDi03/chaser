@@ -90,6 +90,10 @@ A concentrated position earns fees only while the price is inside its range. Whe
 position stops earning and sits there until the price comes back, which can take days or never happen. Moving it by
 hand means watching the market. Moving it with a bot means trusting a server that has to stay online.
 
+Why I built it: I provide liquidity myself, and checking my positions to see which ones fell out of range took time
+I did not want to spend. With Chaser the vaults move on their own, and I stay their only owner: nobody else can
+withdraw my funds.
+
 ## How it works
 
 1. The owner creates a personal vault through the factory and deposits both tokens. The vault opens a range around
