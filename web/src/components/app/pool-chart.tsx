@@ -36,6 +36,7 @@ interface PoolChartProps {
   destClient: PublicClient;
   featuredVault: LiveVaultData | null;
   onRefresh: () => Promise<void>;
+  onJumpToProof: () => void;
 }
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address;
@@ -46,6 +47,7 @@ export function PoolChart({
   destClient,
   featuredVault,
   onRefresh,
+  onJumpToProof,
 }: PoolChartProps) {
   const connection = useConnection();
   const writeContractMutation = useWriteContract();
@@ -54,7 +56,7 @@ export function PoolChart({
   const wrongChain = isConnected && connection.chainId !== network.chainId;
 
   const [seriesMode, setSeriesMode] = useState<ChartSeriesMode>("candles");
-  const [timeframeSec, setTimeframeSec] = useState<ChartTimeframe>(300);
+  const [timeframeSec, setTimeframeSec] = useState<ChartTimeframe>(900);
   const [showDepth, setShowDepth] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [showRanges, setShowRanges] = useState(true);
@@ -131,7 +133,9 @@ export function PoolChart({
     : rangeLo + state.widthTicks;
   const triggerWidth = featuredVault?.triggerTicks || state.widthTicks;
   const chartMoves = featuredVault ? featuredVault.moves : state.recentMoves;
-  const rangeOpenedAt = featuredVault?.lastMoveAt ?? 0;
+  // a vault that never moved still holds the range it opened with, from the moment it was created
+  const rangeOpenedAt = featuredVault ? featuredVault.lastMoveAt || featuredVault.createdAt : 0;
+  const vaultCreatedAt = featuredVault?.createdAt ?? 0;
 
   // How many vaults moved in each block, so one reaction reads as one rebalance
   const vaultsMovedByBlock = useMemo(() => {
@@ -606,7 +610,23 @@ export function PoolChart({
       )}
 
       {/* Compact Official TradingView Lightweight Charts Canvas */}
-      <div className="h-[380px] lg:h-[clamp(440px,calc(100dvh_-_280px),620px)] w-full">
+      <div className="relative h-[380px] lg:h-[clamp(440px,calc(100dvh_-_280px),620px)] w-full">
+        {(state.loading || state.historyScan.scanning) && (
+          <div
+            role="status"
+            className="absolute left-1/2 top-3 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs"
+            style={{
+              backgroundColor: "var(--elev)",
+              color: "var(--ink)",
+              border: "1px solid var(--border-soft)",
+            }}
+          >
+            <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+            {state.loading
+              ? "Loading pool history…"
+              : `Loading pool history… ${Math.floor(state.historyScan.progress * 100)}%`}
+          </div>
+        )}
         <TradingViewChart
           history={state.priceHistory}
           currentTick={currentTick}
@@ -632,6 +652,8 @@ export function PoolChart({
           rangeBeforeMoves={rangeBeforeMoves}
           vaultsMovedByBlock={vaultsMovedByBlock}
           rangeOpenedAt={rangeOpenedAt}
+          vaultCreatedAt={vaultCreatedAt}
+          hasVault={featuredVault !== null}
           mode={seriesMode}
         />
       </div>
@@ -645,19 +667,38 @@ export function PoolChart({
         }}
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
-          <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--ink)" }}>
-            <span
-              className="h-2 w-2 rounded-full shrink-0"
-              style={{
-                backgroundColor: inRange
-                  ? "var(--accent)"
-                  : triggered
-                    ? "var(--warn)"
-                    : "var(--muted)",
-              }}
-            />
-            <span className="truncate">{statusHeadline}</span>
-          </span>
+          {featuredVault ? (
+            <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--ink)" }}>
+              <span
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{
+                  backgroundColor: inRange
+                    ? "var(--accent)"
+                    : triggered
+                      ? "var(--warn)"
+                      : "var(--muted)",
+                }}
+              />
+              <span className="truncate">{statusHeadline}</span>
+            </span>
+          ) : isConnected && state.loading ? (
+            <span style={{ color: "var(--muted)" }}>Loading your vault…</span>
+          ) : (
+            <span style={{ color: "var(--muted)" }}>
+              {isConnected
+                ? "You have no vault on this pool yet. Create one to see your range here, or "
+                : "Connect your wallet to see your vault here, or "}
+              <button
+                type="button"
+                onClick={onJumpToProof}
+                className="underline underline-offset-2"
+                style={{ color: "var(--ink)" }}
+              >
+                see vaults moving on chain in Proof
+              </button>
+              .
+            </span>
+          )}
 
           {featuredVault && (
             <span className="font-mono text-xs" style={{ color: "var(--faint)" }}>
@@ -670,16 +711,18 @@ export function PoolChart({
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
-          <span className="inline-flex items-center gap-1.5 font-sans">
-            <span
-              className="h-3 w-4 shrink-0 rounded-sm"
-              style={{
-                background:
-                  "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))",
-              }}
-            />
-            <span>Earning range</span>
-          </span>
+          {featuredVault && (
+            <span className="inline-flex items-center gap-1.5 font-sans">
+              <span
+                className="h-3 w-4 shrink-0 rounded-sm"
+                style={{
+                  background:
+                    "linear-gradient(180deg, var(--band-in-top), var(--band-in-bot))",
+                }}
+              />
+              <span>Your range</span>
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5 font-sans">
             <span aria-hidden="true" style={{ color: "var(--faint)" }}>
               ▲ ▼
@@ -692,9 +735,11 @@ export function PoolChart({
             </span>
             <span>Latest</span>
           </span>
-          <span>
-            Holding: {holdingSplit.p0}% {sym0} / {holdingSplit.p1}% {sym1}
-          </span>
+          {featuredVault && (
+            <span>
+              Holding: {holdingSplit.p0}% {sym0} / {holdingSplit.p1}% {sym1}
+            </span>
+          )}
           <span style={{ color: "var(--faint)" }}>15 s live sync</span>
         </div>
       </div>

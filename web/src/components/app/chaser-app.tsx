@@ -36,12 +36,11 @@ export function ChaserApp({ network }: ChaserAppProps) {
     [userVaults]
   );
 
-  // Show user's own active vault on the Pool chart first; fall back to first active on-chain vault
-  const featuredVault = useMemo(() => {
-    const ownActive = userVaults.find((v) => !v.closed);
-    if (ownActive) return ownActive;
-    return state.vaults.find((v) => !v.closed) ?? null;
-  }, [state.vaults, userVaults]);
+  // the Pool chart only ever draws the visitor's own active vault, never someone else's
+  const featuredVault = useMemo(
+    () => userVaults.find((v) => !v.closed) ?? null,
+    [userVaults]
+  );
 
   return (
     <div

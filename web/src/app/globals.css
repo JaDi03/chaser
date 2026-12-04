@@ -47,6 +47,10 @@
   --range-out-fill: rgba(246, 243, 236, 0.045);
   --range-out-edge: rgba(246, 236, 220, 0.28);
   --range-past-fill: rgba(246, 236, 220, 0.05);
+  --band-in-top: rgba(86, 194, 245, 0.32);
+  --band-in-bot: rgba(86, 194, 245, 0.16);
+  --band-out-fill: rgba(246, 236, 220, 0.12);
+  --band-past-fill: rgba(246, 236, 220, 0.07);
   --chart-bg: #121010;
   --depth-bar: rgba(246, 236, 220, 0.13);
   --depth-bar-in: rgba(94, 234, 212, 0.36);
@@ -109,6 +113,10 @@
   --range-out-fill: rgba(33, 26, 20, 0.04);
   --range-out-edge: rgba(33, 26, 20, 0.26);
   --range-past-fill: rgba(33, 26, 20, 0.05);
+  --band-in-top: rgba(3, 105, 161, 0.24);
+  --band-in-bot: rgba(3, 105, 161, 0.11);
+  --band-out-fill: rgba(71, 85, 105, 0.28);
+  --band-past-fill: rgba(71, 85, 105, 0.16);
   --chart-bg: #fdfaf6;
   --depth-bar: rgba(33, 26, 20, 0.10);
   --depth-bar-in: rgba(13, 148, 136, 0.28);

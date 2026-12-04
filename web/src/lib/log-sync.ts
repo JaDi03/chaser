@@ -197,7 +197,8 @@ export function tailProgress(state: LogSyncState): number {
 
 export interface CachedLogs {
   state: LogSyncState;
-  vaults: Array<[string, string]>;
+  // vault, owner, block it was created in
+  vaults: Array<[string, string, number]>;
   moves: Array<[number, string, number, number, string, number]>;
   prices: Array<[number, number, number, number]>;
 }
@@ -213,11 +214,13 @@ const UINT_RE = /^\d+$/;
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isAddr = (v: unknown): v is string => typeof v === "string" && ADDRESS_RE.test(v);
+// a cache written in an older layout is dropped and read again from the chain history
+const CACHE_VERSION = 2;
 
 export function saveLogCache(storage: StorageLike, key: string, cache: CachedLogs): void {
   const s = cache.state;
   const body = {
-    v: 1,
+    v: CACHE_VERSION,
     state: {
       startCursor: s.startCursor.toString(),
       tailCursor: s.tailCursor.toString(),
@@ -247,7 +250,7 @@ export function loadLogCache(storage: StorageLike, key: string, minStartCursor: 
   }
   const big = (v: unknown): bigint | null => (typeof v === "string" && UINT_RE.test(v) ? BigInt(v) : null);
   const r = raw as Record<string, unknown>;
-  if (!r || r.v !== 1 || typeof r.state !== "object" || r.state === null) return null;
+  if (!r || r.v !== CACHE_VERSION || typeof r.state !== "object" || r.state === null) return null;
   const st = r.state as Record<string, unknown>;
   const startCursor = big(st.startCursor);
   const tailCursor = big(st.tailCursor);
@@ -264,7 +267,9 @@ export function loadLogCache(storage: StorageLike, key: string, minStartCursor: 
     if (from === null || to === null) return null;
     skipped.push({ from, to });
   }
-  const vaultsOk = r.vaults.every((v) => Array.isArray(v) && v.length === 2 && isAddr(v[0]) && isAddr(v[1]));
+  const vaultsOk = r.vaults.every(
+    (v) => Array.isArray(v) && v.length === 3 && isAddr(v[0]) && isAddr(v[1]) && isInt(v[2]) && v[2] >= 0
+  );
   const movesOk = r.moves.every(
     (m) =>
       Array.isArray(m) &&

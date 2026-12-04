@@ -110,7 +110,7 @@ export function PoolBottomTabs({
               },
               {
                 id: "rebalances",
-                label: `Rebalances (${displayedMoves.length})`,
+                label: `${onlyMineMoves && isConnected ? "Your" : "Pool"} rebalances (${displayedMoves.length})`,
               },
               {
                 id: "closed",

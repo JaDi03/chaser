@@ -13,7 +13,7 @@ import {
   STATE_VIEW_ABI,
 } from "@/lib/abis";
 import { formatChaserError } from "@/lib/errors";
-import { getChartHistory } from "@/lib/history";
+import { getChartHistory, type CreatedVault } from "@/lib/history";
 import {
   applyPoll,
   createLogSyncState,
@@ -78,6 +78,8 @@ export interface LiveVaultData {
   fees1: bigint;
   watch: ReactiveWatchState | null;
   moves: VaultMoveRecord[];
+  // unix seconds when the factory created the vault, 0 while its creation event is not loaded
+  createdAt: number;
 }
 
 export interface PricePoint {
@@ -182,7 +184,7 @@ export function useChaserData(network: NetworkConfig) {
   // bumped on network change so a fetch started for the old network never writes
   const generationRef = useRef(0);
   // every vault the factory created for this pool, keyed by lowercase address, from the index and live logs
-  const createdVaultsRef = useRef(new Map<string, { vault: Address; owner: Address }>());
+  const createdVaultsRef = useRef(new Map<string, CreatedVault>());
   const chartHistory = useMemo(() => getChartHistory(network), [network]);
 
 
@@ -494,7 +496,7 @@ export function useChaserData(network: NetworkConfig) {
 
         // 3. Logs: the newest blocks first, then the gap back to the index cut-off (<= 900 blocks per request,
         // under the RPC cap), one request per range for all three events
-        const cacheKey = `chaser-logs-v1:${network.chainId}:${factoryAddr.toLowerCase()}:${poolId.toLowerCase()}`;
+        const cacheKey = `chaser-logs-v2:${network.chainId}:${factoryAddr.toLowerCase()}:${poolId.toLowerCase()}`;
         const storage = browserStorage();
         if (syncRef.current === null) {
           let start: bigint;
@@ -518,8 +520,12 @@ export function useChaserData(network: NetworkConfig) {
           const cached = storage ? loadLogCache(storage, cacheKey, start) : null;
           if (cached) {
             sync = cached.state;
-            for (const [vault, owner] of cached.vaults) {
-              createdVaultsRef.current.set(vault.toLowerCase(), { vault: vault as Address, owner: owner as Address });
+            for (const [vault, owner, createdBlock] of cached.vaults) {
+              createdVaultsRef.current.set(vault.toLowerCase(), {
+                vault: vault as Address,
+                owner: owner as Address,
+                createdBlock: BigInt(createdBlock),
+              });
             }
             const knownMoves = new Set(movesRef.current.map((m) => `${m.txHash}-${m.vault.toLowerCase()}`));
             for (const [block, vault, tickLower, tickUpper, txHash, ts] of cached.moves) {
@@ -585,10 +591,16 @@ export function useChaserData(network: NetworkConfig) {
             continue;
           } else if (log.eventName === "VaultMoved") {
             moveLogs.push(log);
-          } else if (log.eventName === "VaultCreated" && log.args.vault && log.args.owner) {
+          } else if (
+            log.eventName === "VaultCreated" &&
+            log.args.vault &&
+            log.args.owner &&
+            log.blockNumber !== null
+          ) {
             createdVaultsRef.current.set(log.args.vault.toLowerCase(), {
               vault: log.args.vault,
               owner: log.args.owner,
+              createdBlock: log.blockNumber,
             });
           }
         }
@@ -929,8 +941,13 @@ export function useChaserData(network: NetworkConfig) {
           vaults = parsedBasic.map((v) => {
             const key = v.address.toLowerCase();
             const pos = posMap.get(key);
+            const created = createdVaultsRef.current.get(key);
             return {
               ...v,
+              // one block per second, the same estimate the swaps and moves use
+              createdAt: created
+                ? Math.max(1, nowSec - Math.max(0, Number(blockNum - created.createdBlock)))
+                : 0,
               liquidity: pos?.liquidity ?? 0n,
               amount0: pos?.amount0 ?? 0n,
               amount1: pos?.amount1 ?? 0n,
@@ -952,7 +969,11 @@ export function useChaserData(network: NetworkConfig) {
         if (storage && (plan.head.length > 0 || plan.tail.length > 0)) {
           saveLogCache(storage, cacheKey, {
             state: syncAfter,
-            vaults: Array.from(createdVaultsRef.current.values()).map((c) => [c.vault, c.owner]),
+            vaults: Array.from(createdVaultsRef.current.values()).map((c) => [
+              c.vault,
+              c.owner,
+              Number(c.createdBlock),
+            ]),
             moves: movesRef.current.map((m) => [
               Number(m.blockNumber),
               m.vault,
@@ -971,7 +992,12 @@ export function useChaserData(network: NetworkConfig) {
           loading: false,
           refreshing: false,
           error: null,
-          historyScan: { scanning: syncAfter.headFloor !== null, progress: tailProgress(syncAfter) },
+          // still scanning while any read segment ends far below the tip, also when a first round failed outright
+          historyScan: (() => {
+            const behind = blockNum - syncAfter.tailCursor > 2n * LOG_WINDOW_BLOCKS;
+            if (syncAfter.headFloor !== null) return { scanning: true, progress: tailProgress(syncAfter) };
+            return { scanning: behind, progress: behind ? 0 : 1 };
+          })(),
           lastSyncedAt: Date.now(),
           blockNumber: blockNum,
           sqrtPriceX96,
@@ -1021,6 +1047,17 @@ export function useChaserData(network: NetworkConfig) {
   useEffect(() => {
     void fetchAll(true);
   }, [fetchAll, connection.chainId]);
+
+  // while older history is still being read, the next round starts as soon as one succeeds, not 15 s later;
+  // a round whose logs failed sets retryAt, and the next one waits for it instead of hammering the RPC
+  useEffect(() => {
+    if (!state.historyScan.scanning) return;
+    const wait = Math.max(0, (syncRef.current?.retryAt ?? 0) - Date.now());
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === "visible") void fetchAll(false);
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [fetchAll, state.historyScan.scanning, state.lastSyncedAt]);
 
   // 15 s polling ONLY when the tab is visible, plus instant refresh on tab focus
   useEffect(() => {
