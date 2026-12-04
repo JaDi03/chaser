@@ -44,14 +44,58 @@ export function explorerAddressUrl(
   return new URL(`/address/${address}`, parsed.origin).toString();
 }
 
+export function explorerTxUrl(
+  explorerBase: string | null | undefined,
+  txHash: string | null | undefined
+): string | null {
+  if (
+    !explorerBase ||
+    !txHash ||
+    txHash.length !== 66 ||
+    !/^0x[a-fA-F0-9]{64}$/.test(txHash)
+  ) {
+    return null;
+  }
+  const base = safeExternalUrl(explorerBase, { allowLocalHttp: false });
+  if (!base) return null;
+  const parsed = new URL(base);
+  return new URL(`/tx/${txHash}`, parsed.origin).toString();
+}
+
+export function sanitizeConnectOrigins(
+  rawOrigins: readonly string[] | undefined
+): string[] {
+  if (!rawOrigins || rawOrigins.length === 0) return [];
+  const valid = new Set<string>();
+  for (const raw of rawOrigins) {
+    if (!raw || /[\r\n\0\s;]/.test(raw)) continue;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.username || parsed.password) continue;
+      if (parsed.protocol !== "https:" && parsed.protocol !== "wss:") continue;
+      valid.add(parsed.origin);
+    } catch {
+      continue;
+    }
+  }
+  return Array.from(valid).sort();
+}
+
 export function buildCspHeader(params: {
   pathname: string;
   nonce: string;
   isDev: boolean;
+  connectOrigins?: readonly string[];
 }): string {
   if (params.pathname.toLowerCase().endsWith(".svg")) {
     return "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';";
   }
+
+  const allowedConnect = sanitizeConnectOrigins(params.connectOrigins);
+  const connectSrc =
+    allowedConnect.length > 0
+      ? `connect-src 'self' ${allowedConnect.join(" ")}`
+      : "connect-src 'self'";
 
   const directives = [
     "default-src 'self'",
@@ -63,7 +107,7 @@ export function buildCspHeader(params: {
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    connectSrc,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

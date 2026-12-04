@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   { label: "Flow", href: "#flow" },
   { label: "How it moves", href: "#how-it-moves" },
   { label: "Comparison", href: "#comparison" },
-  { label: "Proof", href: "#proof" },
+  { label: "Safety", href: "#safety" },
 ];
 
 interface LandingHeaderProps {

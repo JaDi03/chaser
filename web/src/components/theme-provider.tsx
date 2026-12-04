@@ -4,7 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -69,7 +69,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     getServerSnapshot
   );
 
-  useEffect(() => {
+  // Runs before children's effects, so the chart reads the new theme's colors
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 

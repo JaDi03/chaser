@@ -6,6 +6,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(scriptDir, "..");
 const repoDir = path.resolve(webDir, "..");
 const networksDir = path.join(repoDir, "config", "networks");
+const historyDir = path.join(repoDir, "config", "history");
 const generatedDir = path.join(webDir, "src", "generated");
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -73,6 +74,7 @@ export function sanitizeParams(raw, key) {
     reactiveFundingWei: assertUintString(raw.reactiveFundingWei, `${key}.params.reactiveFundingWei`),
     confirmSeconds: assertFiniteInt(raw.confirmSeconds, `${key}.params.confirmSeconds`),
     maxDeviationTicks: assertFiniteInt(raw.maxDeviationTicks, `${key}.params.maxDeviationTicks`),
+    maxSlippageTicks: assertFiniteInt(raw.maxSlippageTicks, `${key}.params.maxSlippageTicks`),
   };
 }
 
@@ -102,6 +104,10 @@ export function sanitizeNetwork(raw, key) {
     chaser: {
       factory: assertHex(chaser.factory, ADDRESS_RE, `${key}.chaser.factory`, false),
       reactive: assertHex(chaser.reactive, ADDRESS_RE, `${key}.chaser.reactive`, false),
+      deployBlock:
+        chaser.deployBlock === undefined || chaser.deployBlock === null
+          ? null
+          : assertFiniteInt(chaser.deployBlock, `${key}.chaser.deployBlock`),
       demoVaults:
         chaser.demoVaults === undefined || chaser.demoVaults === null
           ? []
@@ -123,6 +129,70 @@ export function sanitizeNetwork(raw, key) {
   };
 }
 
+const MAX_ABS_TICK = 887272;
+
+function assertTick(raw, label) {
+  const tick = assertFiniteInt(raw, label);
+  if (Math.abs(tick) > MAX_ABS_TICK) throw new Error(`Tick out of range for ${label}`);
+  return tick;
+}
+
+function assertBlockIn(raw, from, to, label) {
+  const block = assertFiniteInt(raw, label);
+  if (block < from || block > to) throw new Error(`Block outside the index range for ${label}`);
+  return block;
+}
+
+// The chart index must belong to the network's current factory and pool, or the chart would show another deployment
+export function sanitizeHistory(raw, network, key) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`Invalid history object for ${key}`);
+  }
+  const factory = assertHex(raw.factory, ADDRESS_RE, `${key}.history.factory`, true);
+  const poolId = assertHex(raw.poolId, BYTES32_RE, `${key}.history.poolId`, true);
+  if (
+    !network.chaser.factory ||
+    !network.chaser.pool ||
+    factory.toLowerCase() !== network.chaser.factory.toLowerCase() ||
+    poolId.toLowerCase() !== network.chaser.pool.poolId.toLowerCase()
+  ) {
+    throw new Error(`History for ${key} belongs to another factory or pool; run pnpm history ${key}`);
+  }
+  const fromBlock = assertFiniteInt(raw.fromBlock, `${key}.history.fromBlock`);
+  const toBlock = assertFiniteInt(raw.toBlock, `${key}.history.toBlock`);
+  if (toBlock < fromBlock) throw new Error(`Invalid block range for ${key}.history`);
+  const toBlockTimestamp = assertFiniteInt(raw.toBlockTimestamp, `${key}.history.toBlockTimestamp`);
+  if (!Array.isArray(raw.vaults) || !Array.isArray(raw.moves) || !Array.isArray(raw.prices)) {
+    throw new Error(`Invalid history rows for ${key}`);
+  }
+  const vaults = raw.vaults.map((row, i) => {
+    const label = `${key}.history.vaults[${i}]`;
+    if (!Array.isArray(row) || row.length !== 3) throw new Error(`Invalid row for ${label}`);
+    return [
+      assertBlockIn(row[0], fromBlock, toBlock, label),
+      assertHex(row[1], ADDRESS_RE, label, true),
+      assertHex(row[2], ADDRESS_RE, label, true),
+    ];
+  });
+  const moves = raw.moves.map((row, i) => {
+    const label = `${key}.history.moves[${i}]`;
+    if (!Array.isArray(row) || row.length !== 5) throw new Error(`Invalid row for ${label}`);
+    return [
+      assertBlockIn(row[0], fromBlock, toBlock, label),
+      assertHex(row[1], ADDRESS_RE, label, true),
+      assertTick(row[2], label),
+      assertTick(row[3], label),
+      assertHex(row[4], BYTES32_RE, label, true),
+    ];
+  });
+  const prices = raw.prices.map((row, i) => {
+    const label = `${key}.history.prices[${i}]`;
+    if (!Array.isArray(row) || row.length !== 3) throw new Error(`Invalid row for ${label}`);
+    return [assertBlockIn(row[0], fromBlock, toBlock, label), assertTick(row[1], label), assertUintString(row[2], label)];
+  });
+  return { factory, poolId, fromBlock, toBlock, toBlockTimestamp, vaults, moves, prices };
+}
+
 export function syncConfig() {
   if (!existsSync(networksDir)) {
     throw new Error(
@@ -142,6 +212,14 @@ export function syncConfig() {
     networks[key] = sanitizeNetwork(raw, key);
   }
   writeFileSync(path.join(generatedDir, "networks.json"), `${JSON.stringify(networks, null, 2)}\n`, "utf8");
+
+  const histories = {};
+  for (const [key, network] of Object.entries(networks)) {
+    const file = path.join(historyDir, `${key}.json`);
+    if (!existsSync(file)) continue;
+    histories[key] = sanitizeHistory(JSON.parse(readFileSync(file, "utf8")), network, key);
+  }
+  writeFileSync(path.join(generatedDir, "history.json"), `${JSON.stringify(histories)}\n`, "utf8");
 }
 
 const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : "";

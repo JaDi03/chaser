@@ -21,9 +21,6 @@ export function LandingHero({
         {/* Left-Aligned Institutional Hero + Compact Verification Strip */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8 text-left">
           <div className="max-w-2xl">
-            <div className="chaser-kicker anim-fade-up mb-3.5">
-              Chaser / Powered by Reactive Network
-            </div>
             <h1 className="anim-fade-up text-3xl sm:text-5xl md:text-[52px] font-medium tracking-[-0.028em] leading-[1.05]">
               Keep your liquidity earning when the market moves.
             </h1>
@@ -59,32 +56,26 @@ export function LandingHero({
           >
             <div className="flex flex-col justify-between pt-0 lg:pl-0">
               <dt className="font-mono text-xs" style={{ color: "var(--faint)" }}>
-                Forge tests
-              </dt>
-              <dd className="num mt-1 text-xl sm:text-2xl font-medium tracking-tight">
-                126
-              </dd>
-            </div>
-            <div
-              className="flex flex-col justify-between pl-4 sm:pl-6"
-              style={{ borderLeft: "1px solid var(--border-soft)" }}
-            >
-              <dt className="font-mono text-xs" style={{ color: "var(--faint)" }}>
-                Mutants killed
-              </dt>
-              <dd className="num mt-1 text-xl sm:text-2xl font-medium tracking-tight">
-                930
-              </dd>
-            </div>
-            <div
-              className="flex flex-col justify-between pl-4 sm:pl-6"
-              style={{ borderLeft: "1px solid var(--border-soft)" }}
-            >
-              <dt className="font-mono text-xs" style={{ color: "var(--faint)" }}>
-                Off-chain servers
+                Swaps to move
               </dt>
               <dd className="num mt-1 text-xl sm:text-2xl font-medium tracking-tight">
                 0
+              </dd>
+            </div>
+            <div className="flex flex-col justify-between">
+              <dt className="font-mono text-xs" style={{ color: "var(--faint)" }}>
+                Servers to run
+              </dt>
+              <dd className="num mt-1 text-xl sm:text-2xl font-medium tracking-tight">
+                0
+              </dd>
+            </div>
+            <div className="flex flex-col justify-between">
+              <dt className="font-mono text-xs" style={{ color: "var(--faint)" }}>
+                Who can withdraw
+              </dt>
+              <dd className="num mt-1 text-xl sm:text-2xl font-medium tracking-tight">
+                You
               </dd>
             </div>
           </dl>

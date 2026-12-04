@@ -131,7 +131,7 @@ function buildFlowNodes(props: ReactiveFlowSchematicProps): FlowNode[] {
       row: "mid",
       name: "Your Vault",
       pillLabel: "Your Vault",
-      badge: "0 Swaps",
+      badge: "Single-sided",
       metricLabel: "Swaps used",
       metricValue: "0 swaps",
       secondaryLabel: "Live price check",
@@ -157,7 +157,7 @@ function buildFlowNodes(props: ReactiveFlowSchematicProps): FlowNode[] {
       secondaryLabel: "Pool limit",
       secondaryValue: `${props.maxVaults} vaults`,
       description:
-        "Your wallet owns your vault contract. Pause automation or withdraw 100% of your tokens at any time.",
+        "Your wallet owns your vault contract. Withdraw 100% of your tokens at any time, or pause the automation.",
       anchor: { x: 730, y: 312 },
       ringPoint: { x: 573, y: 223 },
       curvePath: "M 573 223 C 644 223, 652 312, 730 312",
@@ -338,10 +338,7 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
       {/* Clean Schematic Header Strip */}
       <div
         className="hidden md:flex items-center justify-between py-3 font-mono text-xs"
-        style={{
-          borderBottom: "1px solid var(--border-soft)",
-          color: "var(--muted)",
-        }}
+        style={{ color: "var(--muted)" }}
       >
         <span className="inline-flex items-center gap-2 font-medium">
           <span
@@ -433,10 +430,10 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
 
           {/* Clean Hub Caption below the outer r=78 orbital ring */}
           <div className="md:absolute md:left-1/2 md:top-[73%] md:-translate-x-1/2 z-20 text-center">
-            <div className="text-xs font-semibold tracking-tight">
+            <div className="text-sm font-semibold tracking-tight">
               Reactive Network
             </div>
-            <div className="text-xs" style={{ color: "var(--muted)" }}>
+            <div className="text-sm" style={{ color: "var(--muted)" }}>
               Shared on-chain watcher
             </div>
           </div>
@@ -513,12 +510,7 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
       </div>
 
       {/* Persistent Bottom Inspector Bar (Desktop + Mobile, Zero Occlusion) */}
-      <div
-        className="grid grid-cols-1 md:grid-cols-12 gap-4 py-5 text-left"
-        style={{
-          borderTop: "1px solid var(--border-soft)",
-        }}
-      >
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-5 text-left">
         <div className="md:col-span-7 space-y-1">
           <div className="flex items-center gap-2.5">
             <span className="text-sm font-semibold tracking-tight">
@@ -540,15 +532,12 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
               {activeNode.badge}
             </span>
           </div>
-          <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+          <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
             {activeNode.description}
           </p>
         </div>
 
-        <div
-          className="md:col-span-5 grid grid-cols-2 gap-3 md:pl-4 md:border-l"
-          style={{ borderColor: "var(--border-soft)" }}
-        >
+        <div className="md:col-span-5 grid grid-cols-2 gap-3 md:pl-4">
           <div>
             <div className="text-xs" style={{ color: "var(--faint)" }}>
               {activeNode.metricLabel}

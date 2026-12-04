@@ -6,12 +6,24 @@ import { fileURLToPath } from "node:url";
 import {
   buildCspHeader,
   explorerAddressUrl,
+  explorerTxUrl,
   safeExternalUrl,
 } from "../src/lib/security.ts";
 import {
   assertSafePublicUrl,
+  sanitizeHistory,
   sanitizeNetwork,
 } from "../scripts/sync-config.mjs";
+import { formatChaserError } from "../src/lib/errors.ts";
+import {
+  computeDepositQuote,
+  computeUncollectedFees,
+  floorTick,
+  getSqrtPriceAtTick,
+  parseTokenAmount,
+  Q96,
+  Q128,
+} from "../src/lib/v4-math.ts";
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(testsDir, "..");
@@ -87,7 +99,7 @@ test("proxy matcher has no prefetch bypass and generated networks omit gate1 and
   assert.equal(existsSync(generatedProofPath), false, "stale proof.json must not exist");
   const allowedParamKeys = [
     "callbackGasLimit", "callbackReserveWei", "confirmSeconds", "cooldownSeconds",
-    "fee", "maxDeviationTicks", "maxVaults", "minLiquidity",
+    "fee", "maxDeviationTicks", "maxSlippageTicks", "maxVaults", "minLiquidity",
     "pendingTimeoutSeconds", "reactiveFundingWei", "tickSpacing", "widthTicks",
   ];
   const generated = JSON.parse(readFileSync(generatedNetworksPath, "utf8"));
@@ -134,4 +146,141 @@ test("sync-config refuses unsafe public URLs, strips extra params/gate1, and val
   const badVault = structuredClone(raw);
   badVault.chaser.demoVaults = ["javascript:alert(1)"];
   assert.throws(() => sanitizeNetwork(badVault, "bad-vault"));
+});
+
+test("sync-config accepts a chart index only for the network's own factory and pool, with valid rows", () => {
+  const network = sanitizeNetwork(
+    JSON.parse(readFileSync(path.resolve(webDir, "..", "config", "networks", "unichain-sepolia.json"), "utf8")),
+    "test"
+  );
+  const vault = "0x99b363F2266039dE15e8Ea89a7B9ee996aC649C7";
+  const tx = `0x${"ab".repeat(32)}`;
+  const good = {
+    factory: network.chaser.factory,
+    poolId: network.chaser.pool.poolId,
+    fromBlock: 100,
+    toBlock: 200,
+    toBlockTimestamp: 1_700_000_000,
+    vaults: [[110, vault, "0x00000000000000000000000000000000000000a1"]],
+    moves: [[150, vault, -960, 0, tx]],
+    prices: [[120, -480, "1000"]],
+    extra: "dropped",
+  };
+  const cleaned = sanitizeHistory(good, network, "test");
+  assert.equal("extra" in cleaned, false);
+  assert.deepEqual(cleaned.moves, good.moves);
+  assert.deepEqual(cleaned.vaults, good.vaults);
+
+  const variants = [
+    { factory: vault },
+    { poolId: `0x${"00".repeat(32)}` },
+    { toBlock: 50 },
+    { moves: [[250, vault, -960, 0, tx]] },
+    { vaults: undefined },
+    { vaults: [[110, vault, "not-an-owner"]] },
+    { vaults: [[300, vault, vault]] },
+    { moves: [[150, "<script>", -960, 0, tx]] },
+    { moves: [[150, vault, -960, 0, "0x01"]] },
+    { prices: [[120, 900000, "1000"]] },
+    { prices: [[120, -480, "-5"]] },
+    { prices: [[120, -480]] },
+  ];
+  for (const patch of variants) {
+    assert.throws(() => sanitizeHistory({ ...good, ...patch }, network, "test"), JSON.stringify(patch));
+  }
+});
+
+test("explorerTxUrl refuses invalid hashes, cleartext HTTP, credentials, and path injection", () => {
+  const validHash =
+    "0x418001646cea556a7fdf618764646fb1268fba879d38696c1b05428a1ac43542";
+  assert.equal(explorerTxUrl("https://sepolia.uniscan.xyz", `${validHash}\n`), null);
+  assert.equal(explorerTxUrl("https://sepolia.uniscan.xyz", "0x1234"), null);
+  assert.equal(explorerTxUrl("https://sepolia.uniscan.xyz", "../admin"), null);
+  assert.equal(explorerTxUrl("javascript:alert(1)", validHash), null);
+  assert.equal(explorerTxUrl("http://sepolia.uniscan.xyz", validHash), null);
+  assert.equal(explorerTxUrl("https://user@sepolia.uniscan.xyz", validHash), null);
+  assert.equal(
+    explorerTxUrl("https://sepolia.uniscan.xyz/path?x=1#y", validHash),
+    `https://sepolia.uniscan.xyz/tx/${validHash}`
+  );
+});
+
+test("buildCspHeader allows sanitized HTTPS/WSS connect-src on /app and blocks unsafe origins", () => {
+  const appCsp = buildCspHeader({
+    pathname: "/app",
+    nonce: "nonce123==",
+    isDev: false,
+    connectOrigins: [
+      "https://sepolia.unichain.org/rpc?secret=1",
+      "https://lasna-rpc.rnk.dev/",
+      "http://evil.example",
+      "javascript:alert(1)",
+      "https://user:pass@evil.example",
+      "https://evil.example; script-src 'unsafe-inline'",
+    ],
+  });
+  assert.match(
+    appCsp,
+    /connect-src 'self' https:\/\/lasna-rpc\.rnk\.dev https:\/\/sepolia\.unichain\.org;/
+  );
+  assert.doesNotMatch(appCsp, /evil\.example/);
+  assert.doesNotMatch(appCsp, /secret=1/);
+});
+
+test("parseTokenAmount rejects malformed inputs and v4-math matches Uniswap v4 formulas", () => {
+  assert.equal(parseTokenAmount("", 18).ok, false);
+  assert.equal(parseTokenAmount("0", 18).ok, false);
+  assert.equal(parseTokenAmount("-10", 18).ok, false);
+  assert.equal(parseTokenAmount("1,000", 18).ok, false);
+  assert.equal(parseTokenAmount("10 00", 18).ok, false);
+  assert.equal(parseTokenAmount("1e18", 18).ok, false);
+  assert.equal(parseTokenAmount("1.0000000000000000001", 18).ok, false);
+
+  const parsed = parseTokenAmount("12.5", 18);
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.value, 12_500_000_000_000_000_000n);
+  }
+
+  assert.equal(getSqrtPriceAtTick(0), Q96);
+  assert.equal(floorTick(-1, 60), -60);
+  assert.equal(floorTick(59, 60), 0);
+  assert.equal(floorTick(-60, 60), -60);
+
+  const quote = computeDepositQuote({
+    sqrtPriceX96: Q96,
+    tick: 0,
+    tickSpacing: 60,
+    widthTicks: 960,
+    amount0: 100n * 10n ** 18n,
+  });
+  assert.equal(quote.tickLower, -480);
+  assert.equal(quote.tickUpper, 480);
+  assert.ok(quote.amount1 > 99n * 10n ** 18n && quote.amount1 < 101n * 10n ** 18n);
+  assert.ok(quote.liquidity > 0n);
+
+  // Verify uint256 wraparound subtraction for feeGrowthInside
+  const fees = computeUncollectedFees({
+    liquidity: 1000n,
+    feeGrowthInside0X128: 5n * Q128,
+    feeGrowthInside0LastX128: (1n << 256n) - 3n * Q128,
+    feeGrowthInside1X128: 2n * Q128,
+    feeGrowthInside1LastX128: Q128,
+  });
+  assert.equal(fees.fees0, 8000n);
+  assert.equal(fees.fees1, 1000n);
+});
+
+test("formatChaserError maps contract errors and never leaks raw RPC URLs", () => {
+  assert.match(formatChaserError(new Error("Execution reverted: PriceMoved(100, 0)")), /slippage/i);
+  assert.match(formatChaserError(new Error("PoolFull()")), /cap/i);
+  assert.match(formatChaserError(new Error("PauseTooSoon()")), /10 minutes/i);
+  const noWallet = new Error("Provider not found.");
+  noWallet.name = "ProviderNotFoundError";
+  assert.match(formatChaserError(noWallet), /no browser wallet found/i);
+  const rpcLeak = formatChaserError(
+    new Error("HTTP request failed at https://sepolia.unichain.org/v1/key123 429 rate limit")
+  );
+  assert.doesNotMatch(rpcLeak, /unichain\.org|key123/i);
+  assert.match(rpcLeak, /RPC/i);
 });

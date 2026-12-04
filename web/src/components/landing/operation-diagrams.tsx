@@ -125,10 +125,8 @@ export function OperationDiagrams({
     <section
       id="how-it-moves"
       className="scroll-mt-20 mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-22 space-y-10"
-      style={{ borderTop: "1px solid var(--border-soft)" }}
     >
       <div className="max-w-2xl space-y-3">
-        <div className="chaser-kicker">How it moves</div>
         <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
           How Chaser reacts to every market move.
         </h2>
@@ -136,7 +134,7 @@ export function OperationDiagrams({
           className="text-sm sm:text-base leading-relaxed"
           style={{ color: "var(--muted)" }}
         >
-          Fixed {rangeHalfPct} band with a one-width trigger buffer. Your position stays untouched through sideways chop and moves only when a real trend holds past {confirmSeconds} s (900 s on mainnet).
+          Fixed {rangeHalfPct} band with a one-width trigger buffer. Your position stays untouched through swings smaller than a range width and moves only when the price holds past the line for {confirmSeconds} s.
         </p>
       </div>
 
@@ -144,7 +142,7 @@ export function OperationDiagrams({
         {/* Panel 1: In range */}
         <div className="flex flex-col space-y-4">
           <div className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2 font-mono text-xs">
+            <div className="flex items-center justify-between gap-2 font-mono text-sm">
               <span className="font-medium" style={{ color: "var(--muted)" }}>
                 In range
               </span>
@@ -191,7 +189,7 @@ export function OperationDiagrams({
                 <line x1="12" y1="48" x2="268" y2="48" stroke="var(--range-edge)" strokeWidth="1.6" />
                 <line x1="12" y1="104" x2="268" y2="104" stroke="var(--range-edge)" strokeWidth="1.6" />
 
-                <text x="14" y="40" fill="var(--range-edge)" fontSize="11" fontWeight="600">
+                <text x="14" y="40" fill="var(--range-edge)" fontSize="12" fontWeight="600">
                   Earning band ({rangeHalfPct})
                 </text>
 
@@ -211,9 +209,9 @@ export function OperationDiagrams({
 
           <div className="space-y-1.5 pt-1">
             <h3 className="text-base font-medium tracking-tight">
-              Earns inside your {rangeHalfPct} band
+              Earns fees while the price stays within {rangeHalfPct}
             </h3>
-            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Your Uniswap v4 position collects swap fees while price stays inside the band, with zero maintenance.
             </p>
           </div>
@@ -222,7 +220,7 @@ export function OperationDiagrams({
         {/* Panel 2: Brief dip outside range, noise ignored */}
         <div className="flex flex-col space-y-4">
           <div className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2 font-mono text-xs">
+            <div className="flex items-center justify-between gap-2 font-mono text-sm">
               <span className="font-medium" style={{ color: "var(--muted)" }}>
                 Brief exit
               </span>
@@ -281,7 +279,7 @@ export function OperationDiagrams({
                   y="142"
                   textAnchor="end"
                   fill="var(--warn)"
-                  fontSize="11"
+                  fontSize="12"
                   fontWeight="600"
                 >
                   Trigger untouched
@@ -294,7 +292,7 @@ export function OperationDiagrams({
             <h3 className="text-base font-medium tracking-tight">
               Ignores sideways noise
             </h3>
-            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               When price exits briefly and reverses before reaching the trigger line, Chaser does nothing and avoids whipsaw loss.
             </p>
           </div>
@@ -303,7 +301,7 @@ export function OperationDiagrams({
         {/* Panel 3: Confirmed trend shifts range next to spot with 0 swaps */}
         <div className="flex flex-col space-y-4">
           <div className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2 font-mono text-xs">
+            <div className="flex items-center justify-between gap-2 font-mono text-sm">
               <span className="font-medium" style={{ color: "var(--muted)" }}>
                 Confirmed trend
               </span>
@@ -314,7 +312,7 @@ export function OperationDiagrams({
                   color: "var(--ok)",
                 }}
               >
-                Moved with 0 swaps
+                Moved
               </span>
             </div>
 
@@ -352,7 +350,7 @@ export function OperationDiagrams({
                   strokeWidth="1.2"
                   strokeDasharray="3 3"
                 />
-                <text x="16" y="140" fill="var(--faint)" fontSize="10.5" fontWeight="500">
+                <text x="16" y="140" fill="var(--faint)" fontSize="12" fontWeight="500">
                   Old band
                 </text>
 
@@ -385,10 +383,10 @@ export function OperationDiagrams({
                   x="162"
                   y="26"
                   fill="var(--ok)"
-                  fontSize="11"
+                  fontSize="12"
                   fontWeight="600"
                 >
-                  New band, 0 swaps
+                  New band
                 </text>
               </svg>
             </div>
@@ -398,7 +396,7 @@ export function OperationDiagrams({
             <h3 className="text-base font-medium tracking-tight">
               Moves single-sided with 0 swaps
             </h3>
-            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               After a confirmed breakout, Reactive alerts your vault to close the old range and open a new one right next to price using the token it already holds.
             </p>
           </div>
