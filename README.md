@@ -10,10 +10,10 @@ next to the price. The move never swaps tokens. Built for the Reactive Omni Buil
 
 | Criterion | Where to check it |
 | --- | --- |
-| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. Nineteen moves so far, up and down. |
+| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. 26 moves on chain, up and down. |
 | Integration | [How Reactive Network is used](#how-reactive-network-is-used): the Reactive contract keeps each vault's range and confirmation timer as state and is the only thing that can move a vault. |
-| Usefulness | [The problem](#the-problem) and [Why the move never swaps](#why-the-move-never-swaps): no keeper, no swap to sandwich, no swap fee or price impact, and the tradeoff stated. |
-| Craft | `forge test` (126 tests, fork tests on the real Uniswap v4 deployment) and CI on every pull request. See [Try it locally](#try-it-locally). |
+| Usefulness | [The problem](#the-problem), [Run on real market history](#run-on-real-market-history) (Chaser's contracts on a Unichain mainnet fork, with the results and the case where it does worse) and [Safety, in the code](#safety-in-the-code). |
+| Craft | `forge test` (126 tests, fork tests on the real Uniswap v4 deployment on Unichain Sepolia), 930 killed mutants, and CI on every pull request. See [Try it locally](#try-it-locally). |
 
 ## Proof it runs
 
@@ -25,7 +25,8 @@ Deployed on Unichain Sepolia (chain 1301), watched from Reactive Lasna (chain 53
 | ChaserReactive (Lasna) | `0xE636cF064317A72b080065C0A54774c0b4197D9e` |
 | Test pool (CTA/CTB, 0.30%) | pool id `0x1fc7cf63ceb382ed71e73b57ec4fb18485a8485ef76f397083d3d579fe99fbf1` |
 
-Nineteen vault moves have happened on chain so far, up and down, across five vaults. One of them, end to end:
+26 vault moves have happened on chain, up and down, across six vaults (counted up to block 69,486,317, 2026-12-03).
+One of them, end to end:
 
 1. A swap pushes the pool past a trigger line: [swap on Unichain](https://sepolia.uniscan.xyz/tx/0x4df9ba6118c349f30af8fa9e039e21b74130e941f33cb4bbbf7fee7f872ff082).
 2. After the price holds there for the confirmation window, the Reactive contract asks for a move:
@@ -56,8 +57,8 @@ hand means watching the market. Moving it with a bot means trusting a server tha
    callback to that vault (`contracts/src/ChaserReactive.sol:204-234`).
 4. The vault checks the rule again against the live pool price and, if it still holds, removes its liquidity and
    opens a range of the same width right next to the price (`contracts/src/ChaserVault.sol:160-220`).
-5. The owner can pause the automation or withdraw everything at any time, with or without Reactive
-   (`contracts/src/ChaserVault.sol:225`).
+5. The owner can withdraw everything at any time, with or without Reactive (`contracts/src/ChaserVault.sol:225`), and
+   can pause the automation, at most one change every 10 minutes (`:245-248`).
 
 ```solidity
 bool up = int256(tick) >= int256(w.tickUpper) + width;
@@ -100,9 +101,9 @@ if (movedUp) {
   expensive to hold.
 - **No swap fee and no price impact, at any size.** Adding liquidity does not move the price, so a large position
   moves for about the same gas as a small one.
-- **No selling at the bottom.** A swap-based rebalancer sells the token that just fell, near the low, to recenter.
-  Chaser keeps it and offers it back to the market just above the price, earning fees on the way up if the price
-  recovers.
+- **The move itself never sells.** A rebalancer that swaps back to the center sells part of the token that just
+  fell, near the low. Chaser keeps it and offers it back to the market just above the price, earning fees on the way
+  up if the price recovers.
 - **No keeper.** The trigger runs inside the Reactive contract, driven by the pool's own swap events. No server,
   scheduled job or private key is needed to move the vaults.
 - **One vault per owner.** Funds are never pooled with other users. Only the owner can withdraw.
@@ -110,6 +111,63 @@ if (movedUp) {
 The tradeoff, stated plainly: in a straight trend with no pullback, the new range sits on the far side of the price
 and earns nothing until the price comes back into it. A rebalancer that swaps back to the center would stay in range
 there, at the cost of the swap fees, the price impact and the trade exposure above.
+
+## Safety, in the code
+
+Each line below is a check the contracts make, with the place to read it.
+
+- A move is asked only after the price is one full range width past an edge (`contracts/src/ChaserReactive.sol:206-207`)
+  and has stayed there for `confirmSeconds` (`:217`).
+- When the callback arrives, the vault checks the live pool again and skips the move if the price is more than
+  `maxDeviationTicks` from the one Reactive confirmed (`contracts/src/ChaserVault.sol:175-178`), if it moved less than
+  `cooldownSeconds` ago (`:174`), or if the price is back inside the line (`:182`).
+- Only the Reactive callback proxy, on behalf of this pool's Reactive contract, can call `rebalance`
+  (`contracts/src/ChaserVault.sol:160-165`).
+- The vault never swaps: it only burns its position and takes the tokens, then mints the new one and pays for it
+  (`contracts/src/ChaserVault.sol:264`, `:278`).
+- The owner can withdraw everything at any time, with or without Reactive (`contracts/src/ChaserVault.sol:225`).
+  Nobody else can withdraw. The owner can also pause the automation, at most one change every 10 minutes (`:245-248`).
+- The factory has no owner and no admin: the pool list and every parameter are fixed when it is deployed
+  (`contracts/src/ChaserFactory.sol:28`).
+- The Reactive contract has an owner, who can pause or resume the automation of the whole pool, stop following a
+  vault, and withdraw the REACT that pays for watching (`contracts/src/ChaserReactive.sol:121-148`). None of these
+  touch a vault's funds, and each owner can still withdraw.
+- The work is bounded: a pool takes at most `maxVaults` vaults (`contracts/src/ChaserReactive.sol:243`), one reaction
+  asks for at most 8 callbacks (`:49`, `:220`), and the contract stops receiving the pool's swaps when its last vault
+  closes (`:263-281`).
+
+No external firm has audited these contracts. They are deployed on testnet only.
+
+## Run on real market history
+
+To see what Chaser's contracts do with real prices, the same code, with the settings of the testnet deployment
+(960-tick range, 60-second confirmation), was deployed on a local copy of Unichain mainnet (a fork) and run
+through three real 14-day periods of the USDC/HYPE pool. Every swap of each period was replayed in order, every
+liquidity change that other providers made was made again, and the pool matched the recorded price and liquidity at
+every one of the 507,443 swaps. The real `ChaserReactive` decided when to move, and the real `ChaserVault` moved
+against the real pool and the real Uniswap v4 `PositionManager`. A second vault with the same deposit stayed paused, as
+the position left alone.
+
+Chaser is for someone who already provides liquidity, so the comparison is that same position with and without the
+automation. "Left alone" and "With Chaser" are the gain or loss against the same deposit, with the 960-tick range of
+the deployed contracts:
+
+| Period | HYPE price | Moves | Deposit (USD) | Left alone | With Chaser | Chaser adds |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Rising, 2026-08-13 to 08-27 | 56.00 to 82.23 | 3 | 9,832 | +259 (+2.6%) | +710 (+7.2%) | +451 |
+| Falling, 2026-11-11 to 11-25 | 73.44 to 57.05 | 2 | 9,848 | -1,753 (-17.8%) | -404 (-4.1%) | +1,350 |
+| Swinging, 2026-02-21 to 03-07 | 30.33 to 31.01 | 2 | 9,988 | +571 (+5.7%) | -210 (-2.1%) | -780 |
+
+Every value includes the fees each position earned. Not included: Reactive's fee for watching the pool, 2.82 to 5.09
+USD per period, shared by every vault of the pool, and the gas of the moves, which a vault pays from its own reserve.
+
+In the two trends the position left alone ended out of range and stopped earning, while Chaser kept its tokens next
+to the price. In the swinging period the price went up and down by more than a range width, the vault moved at each
+turn and the price came back through each new range, so it ended below the position left alone. Running the same
+periods with a 1,440-tick range, chosen after looking at them, avoided that move and still added +478 and +510 in the
+two trends; it is a setting to test further, not a proven one.
+
+Method, all six runs, what is and is not real, and how to run it again: [`backtest/replay/README.md`](backtest/replay/README.md).
 
 ## Try it locally
 
