@@ -496,7 +496,7 @@ export function useChaserData(network: NetworkConfig) {
 
         // 3. Logs: the newest blocks first, then the gap back to the index cut-off (<= 900 blocks per request,
         // under the RPC cap), one request per range for all three events
-        const cacheKey = `chaser-logs-v1:${network.chainId}:${factoryAddr.toLowerCase()}:${poolId.toLowerCase()}`;
+        const cacheKey = `chaser-logs-v2:${network.chainId}:${factoryAddr.toLowerCase()}:${poolId.toLowerCase()}`;
         const storage = browserStorage();
         if (syncRef.current === null) {
           let start: bigint;
@@ -992,7 +992,12 @@ export function useChaserData(network: NetworkConfig) {
           loading: false,
           refreshing: false,
           error: null,
-          historyScan: { scanning: syncAfter.headFloor !== null, progress: tailProgress(syncAfter) },
+          // still scanning while any read segment ends far below the tip, also when a first round failed outright
+          historyScan: (() => {
+            const behind = blockNum - syncAfter.tailCursor > 2n * LOG_WINDOW_BLOCKS;
+            if (syncAfter.headFloor !== null) return { scanning: true, progress: tailProgress(syncAfter) };
+            return { scanning: behind, progress: behind ? 0 : 1 };
+          })(),
           lastSyncedAt: Date.now(),
           blockNumber: blockNum,
           sqrtPriceX96,
@@ -1042,6 +1047,17 @@ export function useChaserData(network: NetworkConfig) {
   useEffect(() => {
     void fetchAll(true);
   }, [fetchAll, connection.chainId]);
+
+  // while older history is still being read, the next round starts as soon as one succeeds, not 15 s later;
+  // a round whose logs failed sets retryAt, and the next one waits for it instead of hammering the RPC
+  useEffect(() => {
+    if (!state.historyScan.scanning) return;
+    const wait = Math.max(0, (syncRef.current?.retryAt ?? 0) - Date.now());
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === "visible") void fetchAll(false);
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [fetchAll, state.historyScan.scanning, state.lastSyncedAt]);
 
   // 15 s polling ONLY when the tab is visible, plus instant refresh on tab focus
   useEffect(() => {

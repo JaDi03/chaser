@@ -610,7 +610,23 @@ export function PoolChart({
       )}
 
       {/* Compact Official TradingView Lightweight Charts Canvas */}
-      <div className="h-[380px] lg:h-[clamp(440px,calc(100dvh_-_280px),620px)] w-full">
+      <div className="relative h-[380px] lg:h-[clamp(440px,calc(100dvh_-_280px),620px)] w-full">
+        {(state.loading || state.historyScan.scanning) && (
+          <div
+            role="status"
+            className="absolute left-1/2 top-3 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs"
+            style={{
+              backgroundColor: "var(--elev)",
+              color: "var(--ink)",
+              border: "1px solid var(--border-soft)",
+            }}
+          >
+            <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+            {state.loading
+              ? "Loading pool history…"
+              : `Loading pool history… ${Math.floor(state.historyScan.progress * 100)}%`}
+          </div>
+        )}
         <TradingViewChart
           history={state.priceHistory}
           currentTick={currentTick}
