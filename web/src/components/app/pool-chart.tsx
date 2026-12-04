@@ -133,7 +133,9 @@ export function PoolChart({
     : rangeLo + state.widthTicks;
   const triggerWidth = featuredVault?.triggerTicks || state.widthTicks;
   const chartMoves = featuredVault ? featuredVault.moves : state.recentMoves;
-  const rangeOpenedAt = featuredVault?.lastMoveAt ?? 0;
+  // a vault that never moved still holds the range it opened with, from the moment it was created
+  const rangeOpenedAt = featuredVault ? featuredVault.lastMoveAt || featuredVault.createdAt : 0;
+  const vaultCreatedAt = featuredVault?.createdAt ?? 0;
 
   // How many vaults moved in each block, so one reaction reads as one rebalance
   const vaultsMovedByBlock = useMemo(() => {
@@ -634,6 +636,7 @@ export function PoolChart({
           rangeBeforeMoves={rangeBeforeMoves}
           vaultsMovedByBlock={vaultsMovedByBlock}
           rangeOpenedAt={rangeOpenedAt}
+          vaultCreatedAt={vaultCreatedAt}
           hasVault={featuredVault !== null}
           mode={seriesMode}
         />

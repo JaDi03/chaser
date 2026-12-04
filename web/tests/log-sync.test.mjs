@@ -115,7 +115,7 @@ const owner = "0x00000000000000000000000000000000000000a1";
 const tx = `0x${"ab".repeat(32)}`;
 const sample = (state) => ({
   state,
-  vaults: [[vault, owner]],
+  vaults: [[vault, owner, 140]],
   moves: [[150, vault, -960, 0, tx, 1_700_000_000]],
   prices: [[120, -480, 1.5, 1_700_000_000]],
 });
@@ -127,7 +127,7 @@ test("the browser cache round-trips the tail coverage and data, never the head",
   const loaded = loadLogCache(storage, "k", 1000n);
   assert.equal(loaded.state.tailCursor, 5000n);
   assert.equal(loaded.state.headFloor, null);
-  assert.deepEqual(loaded.vaults, [[vault, owner]]);
+  assert.deepEqual(loaded.vaults, [[vault, owner, 140]]);
   assert.equal(loaded.moves.length, 1);
 });
 
@@ -136,10 +136,23 @@ test("the browser cache is dropped when it is older than the index or any row is
   saveLogCache(storage, "k", sample(createLogSyncState(1000n, 900n)));
   assert.equal(loadLogCache(storage, "k", 2000n), null);
   const tampered = JSON.parse(storage.map.get("k"));
-  tampered.vaults = [["javascript:alert(1)", owner]];
+  tampered.vaults = [["javascript:alert(1)", owner, 140]];
+  storage.setItem("k", JSON.stringify(tampered));
+  assert.equal(loadLogCache(storage, "k", 1000n), null);
+  tampered.vaults = [[vault, owner, -1]];
   storage.setItem("k", JSON.stringify(tampered));
   assert.equal(loadLogCache(storage, "k", 1000n), null);
   storage.setItem("k", "{not json");
   assert.equal(loadLogCache(storage, "k", 1000n), null);
   assert.equal(loadLogCache(memoryStorage(), "k", 0n), null);
+});
+
+test("a cache from the layout without creation blocks is dropped", () => {
+  const storage = memoryStorage();
+  saveLogCache(storage, "k", sample(createLogSyncState(1000n, 900n)));
+  const old = JSON.parse(storage.map.get("k"));
+  old.v = 1;
+  old.vaults = [[vault, owner]];
+  storage.setItem("k", JSON.stringify(old));
+  assert.equal(loadLogCache(storage, "k", 1000n), null);
 });

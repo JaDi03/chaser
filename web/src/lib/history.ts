@@ -20,6 +20,7 @@ interface HistoryFile {
 export interface CreatedVault {
   vault: Address;
   owner: Address;
+  createdBlock: bigint;
 }
 
 export interface IndexedMove {
@@ -56,7 +57,11 @@ export function getChartHistory(network: NetworkConfig): ChartHistory | null {
   const timeOf = (block: number) => file.toBlockTimestamp - (file.toBlock - block);
   return {
     toBlock: BigInt(file.toBlock),
-    createdVaults: file.vaults.map(([, vault, owner]) => ({ vault: vault as Address, owner: owner as Address })),
+    createdVaults: file.vaults.map(([block, vault, owner]) => ({
+      vault: vault as Address,
+      owner: owner as Address,
+      createdBlock: BigInt(block),
+    })),
     moves: file.moves.map(([block, vault, tickLower, tickUpper, txHash]) => ({
       vault: vault as Address,
       tickLower,

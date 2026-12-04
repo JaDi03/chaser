@@ -66,6 +66,7 @@ interface TradingViewChartProps {
   rangeBeforeMoves: { tickLower: number; tickUpper: number } | null;
   vaultsMovedByBlock: Map<string, number>;
   rangeOpenedAt: number;
+  vaultCreatedAt: number;
   hasVault: boolean;
   mode: ChartSeriesMode;
 }
@@ -270,6 +271,7 @@ function buildSteppedTimeline({
   moves,
   rangeBeforeMoves,
   rangeOpenedAt,
+  vaultCreatedAt,
   loPrice,
   hiPrice,
   upTrigPrice,
@@ -282,6 +284,7 @@ function buildSteppedTimeline({
   moves: VaultMoveRecord[];
   rangeBeforeMoves: { tickLower: number; tickUpper: number } | null;
   rangeOpenedAt: number;
+  vaultCreatedAt: number;
   loPrice: number;
   hiPrice: number;
   upTrigPrice: number;
@@ -380,10 +383,19 @@ function buildSteppedTimeline({
   const segments: SteppedSegment[] = [];
   let activeRangeStartTime: number;
 
-  if (startRange && snappedMoves.length > 0 && snappedMoves[0].time > firstTime) {
+  // the opening range starts when the vault was created, not before it existed
+  // while the creation is not loaded yet, nothing is drawn before the first known move
+  const openingStart = lastEarlier
+    ? firstTime
+    : vaultCreatedAt === 0
+      ? Number.POSITIVE_INFINITY
+      : vaultCreatedAt > firstTime
+        ? snapToSeriesTime(vaultCreatedAt)
+        : firstTime;
+  if (startRange && snappedMoves.length > 0 && snappedMoves[0].time > openingStart) {
     const w = startRange.tickUpper - startRange.tickLower;
     segments.push({
-      time: firstTime as UTCTimestamp,
+      time: openingStart as UTCTimestamp,
       lo: tickToPrice(startRange.tickLower, decimals0, decimals1),
       hi: tickToPrice(startRange.tickUpper, decimals0, decimals1),
       upTrig: tickToPrice(startRange.tickUpper + w, decimals0, decimals1),
@@ -422,7 +434,9 @@ function buildSteppedTimeline({
     const startTime =
       rangeOpenedAt > firstTime && rangeOpenedAt <= lastTime + timeframeSec
         ? snapToSeriesTime(rangeOpenedAt)
-        : firstTime;
+        : rangeOpenedAt > 0
+          ? firstTime
+          : lastTime;
     segments.push({
       time: startTime as UTCTimestamp,
       lo: loPrice,
@@ -470,6 +484,7 @@ export function TradingViewChart({
   rangeBeforeMoves,
   vaultsMovedByBlock,
   rangeOpenedAt,
+  vaultCreatedAt,
   hasVault,
   mode,
 }: TradingViewChartProps) {
@@ -919,6 +934,7 @@ export function TradingViewChart({
         moves,
         rangeBeforeMoves,
         rangeOpenedAt,
+        vaultCreatedAt,
         loPrice,
         hiPrice,
         upTrigPrice,
@@ -1162,6 +1178,7 @@ export function TradingViewChart({
     theme,
     timeframeSec,
     upTrigPrice,
+    vaultCreatedAt,
     vaultsMovedByBlock,
   ]);
 
