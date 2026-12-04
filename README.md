@@ -1,6 +1,34 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo.svg" width="88" alt="Chaser logo">
+</picture>
+
 # Chaser
 
+**Keeps your Uniswap v4 liquidity near the price, with nobody watching it.**
+
+[Proof it runs](#proof-it-runs) ·
+[How it works](#how-it-works) ·
+[Real market history](#run-on-real-market-history) ·
+[Safety](#safety-in-the-code) ·
+[Try it locally](#try-it-locally)
+
 [![CI](https://github.com/JaDi03/chaser/actions/workflows/ci.yml/badge.svg)](https://github.com/JaDi03/chaser/actions/workflows/ci.yml)
+![Status](https://img.shields.io/badge/status-Unichain%20Sepolia%20%2B%20Lasna%20testnet-2ea44f)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[![Uniswap v4](https://img.shields.io/badge/Uniswap-v4-FF007A)](https://docs.uniswap.org/contracts/v4/overview)
+[![Reactive Network](https://img.shields.io/badge/Reactive%20Network-Lasna-0d9488)](https://dev.reactive.network)
+[![Unichain](https://img.shields.io/badge/Unichain-Sepolia-F50DB4)](https://docs.unichain.org)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.30-363636?logo=solidity&logoColor=white)](https://soliditylang.org)
+[![Foundry](https://img.shields.io/badge/Foundry-1.9.0-1f2937)](https://getfoundry.sh)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![wagmi](https://img.shields.io/badge/wagmi-3-1E1E1E?logo=wagmi)](https://wagmi.sh)
+[![viem](https://img.shields.io/badge/viem-2-1E1E1E)](https://viem.sh)
+
+</div>
 
 Chaser keeps a Uniswap v4 liquidity position near the price without anyone watching it. A Reactive contract follows
 every swap of the pool, and when a trend has clearly left the position behind, the owner's vault moves its liquidity
