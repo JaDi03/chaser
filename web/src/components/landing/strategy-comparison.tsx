@@ -1,7 +1,6 @@
 interface Approach {
   name: string;
   headline: string;
-  accent: string;
   rows: Array<{ label: string; value: string }>;
 }
 
@@ -9,7 +8,6 @@ const APPROACHES: Approach[] = [
   {
     name: "Static position",
     headline: "Waits",
-    accent: "var(--border-strong)",
     rows: [
       {
         label: "When the price leaves the range",
@@ -23,7 +21,6 @@ const APPROACHES: Approach[] = [
   {
     name: "Swap rebalancers",
     headline: "Recenter by trading",
-    accent: "var(--warn)",
     rows: [
       {
         label: "When the price leaves the range",
@@ -43,7 +40,6 @@ const APPROACHES: Approach[] = [
   {
     name: "Chaser",
     headline: "Moves without trading",
-    accent: "var(--ok-strong)",
     rows: [
       {
         label: "When the price leaves the range",
@@ -66,7 +62,6 @@ export function StrategyComparison() {
     <section
       id="comparison"
       className="scroll-mt-20 mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-22 space-y-8"
-      style={{ borderTop: "1px solid var(--border-soft)" }}
     >
       <div className="max-w-2xl space-y-3">
         <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
@@ -80,11 +75,7 @@ export function StrategyComparison() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
         {APPROACHES.map((approach) => (
-          <div
-            key={approach.name}
-            className="pt-6 border-t-2 space-y-5"
-            style={{ borderColor: approach.accent }}
-          >
+          <div key={approach.name} className="space-y-5">
             <div className="space-y-1">
               <div className="text-xs font-medium" style={{ color: "var(--muted)" }}>
                 {approach.name}
@@ -109,7 +100,7 @@ export function StrategyComparison() {
 
       <p className="max-w-2xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
         The tradeoff: in a straight trend with no pullback, Chaser&apos;s new range sits on the far side of the price and
-        earns nothing until the price comes back into it. A swap rebalancer stays in range there, at the costs above.
+        earns nothing until the price comes back into it.
       </p>
     </section>
   );

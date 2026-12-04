@@ -36,7 +36,6 @@ export function WhyReactive({ flowDiagram }: { flowDiagram: ReactNode }) {
     <section
       id="why-reactive"
       className="scroll-mt-20 mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-22 space-y-12"
-      style={{ borderTop: "1px solid var(--border-soft)" }}
     >
       <div className="max-w-2xl space-y-3">
         <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
@@ -54,16 +53,10 @@ export function WhyReactive({ flowDiagram }: { flowDiagram: ReactNode }) {
       {flowDiagram}
 
       {/* Side-by-Side Open Comparison: Off-Chain Bots vs. Reactive Network */}
-      <div
-        className="grid grid-cols-1 md:grid-cols-2 border-t pt-8 gap-10 md:gap-0"
-        style={{ borderColor: "var(--border-soft)" }}
-      >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
         {/* Left: Traditional Off-Chain Approach */}
-        <div className="md:pr-10 space-y-5">
+        <div className="space-y-5">
           <div className="space-y-1">
-            <div className="font-mono text-xs uppercase tracking-[0.08em]" style={{ color: "var(--faint)" }}>
-              Traditional automated ranges
-            </div>
             <h3 className="text-base sm:text-lg font-medium tracking-tight">
               Without Reactive: off-chain bots
             </h3>
@@ -89,17 +82,9 @@ export function WhyReactive({ flowDiagram }: { flowDiagram: ReactNode }) {
         </div>
 
         {/* Right: Reactive Network Approach */}
-        <div
-          className="pt-8 md:pt-0 md:pl-10 space-y-5 border-t md:border-t-0 md:border-l"
-          style={{
-            borderColor: "var(--border-soft)",
-          }}
-        >
+        <div className="space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-1">
-              <div className="font-mono text-xs uppercase tracking-[0.08em]" style={{ color: "var(--muted)" }}>
-                How Chaser runs
-              </div>
               <h3 className="text-base sm:text-lg font-medium tracking-tight">
                 With Reactive Network: autonomous on-chain
               </h3>
@@ -130,11 +115,7 @@ export function WhyReactive({ flowDiagram }: { flowDiagram: ReactNode }) {
       {/* Three Plain-English Guarantees on Open Hairline Columns */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
         {PILLARS.map((pillar) => (
-          <div
-            key={pillar.title}
-            className="pt-5 space-y-2 border-t"
-            style={{ borderColor: "var(--border-soft)" }}
-          >
+          <div key={pillar.title} className="space-y-2">
             <h3 className="text-sm sm:text-base font-medium tracking-tight">
               {pillar.title}
             </h3>

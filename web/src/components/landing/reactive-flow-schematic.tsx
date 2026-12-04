@@ -338,10 +338,7 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
       {/* Clean Schematic Header Strip */}
       <div
         className="hidden md:flex items-center justify-between py-3 font-mono text-xs"
-        style={{
-          borderBottom: "1px solid var(--border-soft)",
-          color: "var(--muted)",
-        }}
+        style={{ color: "var(--muted)" }}
       >
         <span className="inline-flex items-center gap-2 font-medium">
           <span
@@ -513,12 +510,7 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
       </div>
 
       {/* Persistent Bottom Inspector Bar (Desktop + Mobile, Zero Occlusion) */}
-      <div
-        className="grid grid-cols-1 md:grid-cols-12 gap-4 py-5 text-left"
-        style={{
-          borderTop: "1px solid var(--border-soft)",
-        }}
-      >
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-5 text-left">
         <div className="md:col-span-7 space-y-1">
           <div className="flex items-center gap-2.5">
             <span className="text-sm font-semibold tracking-tight">
@@ -545,10 +537,7 @@ export function ReactiveFlowSchematic(props: ReactiveFlowSchematicProps) {
           </p>
         </div>
 
-        <div
-          className="md:col-span-5 grid grid-cols-2 gap-3 md:pl-4 md:border-l"
-          style={{ borderColor: "var(--border-soft)" }}
-        >
+        <div className="md:col-span-5 grid grid-cols-2 gap-3 md:pl-4">
           <div>
             <div className="text-xs" style={{ color: "var(--faint)" }}>
               {activeNode.metricLabel}

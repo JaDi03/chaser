@@ -125,7 +125,6 @@ export function OperationDiagrams({
     <section
       id="how-it-moves"
       className="scroll-mt-20 mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-22 space-y-10"
-      style={{ borderTop: "1px solid var(--border-soft)" }}
     >
       <div className="max-w-2xl space-y-3">
         <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
@@ -210,7 +209,7 @@ export function OperationDiagrams({
 
           <div className="space-y-1.5 pt-1">
             <h3 className="text-base font-medium tracking-tight">
-              Earns inside your {rangeHalfPct} band
+              Earns fees while the price stays within {rangeHalfPct}
             </h3>
             <p className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Your Uniswap v4 position collects swap fees while price stays inside the band, with zero maintenance.
