@@ -98,15 +98,17 @@ export function PoolTab({
           >
             Uniswap v4 · {feePercent}%
           </span>
-          <span
-            className="num rounded-full px-2 py-0.5 text-xs font-medium"
-            style={{
-              backgroundColor: statusPill.bg,
-              color: statusPill.color,
-            }}
-          >
-            {statusPill.label}
-          </span>
+          {featuredVault && (
+            <span
+              className="num rounded-full px-2 py-0.5 text-xs font-medium"
+              style={{
+                backgroundColor: statusPill.bg,
+                color: statusPill.color,
+              }}
+            >
+              {statusPill.label}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-xs">
@@ -182,6 +184,7 @@ export function PoolTab({
             destClient={destClient}
             featuredVault={featuredVault}
             onRefresh={onRefresh}
+            onJumpToProof={onJumpToProof}
           />
 
           <PoolBottomTabs

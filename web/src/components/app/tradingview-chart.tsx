@@ -66,6 +66,7 @@ interface TradingViewChartProps {
   rangeBeforeMoves: { tickLower: number; tickUpper: number } | null;
   vaultsMovedByBlock: Map<string, number>;
   rangeOpenedAt: number;
+  hasVault: boolean;
   mode: ChartSeriesMode;
 }
 
@@ -469,6 +470,7 @@ export function TradingViewChart({
   rangeBeforeMoves,
   vaultsMovedByBlock,
   rangeOpenedAt,
+  hasVault,
   mode,
 }: TradingViewChartProps) {
   const { theme } = useTheme();
@@ -928,10 +930,12 @@ export function TradingViewChart({
 
     rangeHighSeriesRef.current?.applyOptions({ color: rangeCol });
     rangeLowSeriesRef.current?.applyOptions({ color: rangeCol });
-    upTrigSeriesRef.current?.applyOptions({ color: warnCol, lastValueVisible: showRanges });
-    dnTrigSeriesRef.current?.applyOptions({ color: warnCol, lastValueVisible: showRanges });
-    rangeHighSeriesRef.current?.applyOptions({ lastValueVisible: showRanges });
-    rangeLowSeriesRef.current?.applyOptions({ lastValueVisible: showRanges });
+    // without a vault of the visitor there is no range, so its axis labels stay hidden
+    const rangeLabels = showRanges && hasVault;
+    upTrigSeriesRef.current?.applyOptions({ color: warnCol, lastValueVisible: rangeLabels });
+    dnTrigSeriesRef.current?.applyOptions({ color: warnCol, lastValueVisible: rangeLabels });
+    rangeHighSeriesRef.current?.applyOptions({ lastValueVisible: rangeLabels });
+    rangeLowSeriesRef.current?.applyOptions({ lastValueVisible: rangeLabels });
 
     // Each rebalance sits by its candle: an up arrow under it when the range moved up, a down arrow above it when down
     const info = new Map<number, RebalanceInfo>();
@@ -954,23 +958,26 @@ export function TradingViewChart({
     });
     rebalanceInfoRef.current = showRebalances ? info : new Map();
 
+    // hidden series still count for the price scale, so without a vault they carry no data at all
+    const rangeSegments = hasVault ? segments : [];
     rangeHighSeriesRef.current?.setData(
-      segments.map((s) => ({ time: s.time, value: s.hi }))
+      rangeSegments.map((s) => ({ time: s.time, value: s.hi }))
     );
     rangeLowSeriesRef.current?.setData(
-      segments.map((s) => ({ time: s.time, value: s.lo }))
+      rangeSegments.map((s) => ({ time: s.time, value: s.lo }))
     );
     upTrigSeriesRef.current?.setData(
-      segments.map((s) => ({ time: s.time, value: s.upTrig }))
+      rangeSegments.map((s) => ({ time: s.time, value: s.upTrig }))
     );
     dnTrigSeriesRef.current?.setData(
-      segments.map((s) => ({ time: s.time, value: s.dnTrig }))
+      rangeSegments.map((s) => ({ time: s.time, value: s.dnTrig }))
     );
 
     // Include trigger bounds in autoscale so Range & Trigger lines are always framed cleanly
     series.applyOptions({
       autoscaleInfoProvider: (original: () => { priceRange: { minValue: number; maxValue: number } } | null) => {
         const res = original();
+        if (!hasVault) return res;
         const minV = Math.min(res?.priceRange.minValue ?? dnTrigPrice, dnTrigPrice, loPrice);
         const maxV = Math.max(res?.priceRange.maxValue ?? upTrigPrice, upTrigPrice, hiPrice);
         const pad = Math.max((maxV - minV) * 0.08, 0.005);
@@ -1006,21 +1013,23 @@ export function TradingViewChart({
         return bottom > top ? { top, height: bottom - top } : null;
       };
 
-      // Each past range spans from its rebalance candle to the next one; the active range runs to the axis
+      // each past range spans from its rebalance candle to the next one; the current one runs to the axis
       const rangeBoxes: OverlayGeometry["rangeBoxes"] = [];
-      segments.forEach((seg, i) => {
-        const next = segments[i + 1];
-        if (!next || activeRangeStartTime === null) return;
-        if (Number(seg.time) >= activeRangeStartTime) return;
-        const x0 = xOf(Number(seg.time));
-        const x1 = xOf(Number(next.time));
-        const y = bandY(seg.hi, seg.lo);
-        if (x0 === null || x1 === null || y === null || x1 <= x0) return;
-        rangeBoxes.push({ key: Number(seg.time), left: x0, width: x1 - x0, ...y, active: false });
-      });
+      if (hasVault) {
+        segments.forEach((seg, i) => {
+          const next = segments[i + 1];
+          if (!next || activeRangeStartTime === null) return;
+          if (Number(seg.time) >= activeRangeStartTime) return;
+          const x0 = xOf(Number(seg.time));
+          const x1 = xOf(Number(next.time));
+          const y = bandY(seg.hi, seg.lo);
+          if (x0 === null || x1 === null || y === null || x1 <= x0) return;
+          rangeBoxes.push({ key: Number(seg.time), left: x0, width: x1 - x0, ...y, active: false });
+        });
+      }
       const activeX =
         activeRangeStartTime !== null ? xOf(activeRangeStartTime) : 0;
-      const activeY = bandY(hiPrice, loPrice);
+      const activeY = hasVault ? bandY(hiPrice, loPrice) : null;
       if (activeY !== null) {
         rangeBoxes.push({
           key: -1,
@@ -1036,7 +1045,7 @@ export function TradingViewChart({
         return y === null || y < 0 || y > plotHeight ? null : y;
       };
       const triggers: OverlayGeometry["triggers"] =
-        activeY !== null || activeRangeStartTime !== null
+        hasVault && (activeY !== null || activeRangeStartTime !== null)
           ? {
               left: activeX !== null ? Math.max(0, Math.round(activeX)) : 0,
               upY: yIn(upTrigPrice),
@@ -1133,6 +1142,7 @@ export function TradingViewChart({
     decimals1,
     dnTrigPrice,
     hasHistory,
+    hasVault,
     hiPrice,
     inRange,
     loPrice,
@@ -1292,7 +1302,7 @@ export function TradingViewChart({
               top: `${box.top}px`,
               height: `${box.height}px`,
               background: !box.active
-                ? "var(--range-past-fill)"
+                ? "var(--band-past-fill)"
                 : inRange
                   ? "linear-gradient(180deg, var(--range-fill-top), var(--range-fill-bot))"
                   : "var(--range-out-fill)",
