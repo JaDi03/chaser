@@ -1,0 +1,405 @@
+{
+  "capitalUsd": 10000,
+  "moveCostUsd": 0.05,
+  "watch": {
+    "reactPerSwap": 0.011769,
+    "reactUsd": 0.001816,
+    "priceDate": "2026-11-25",
+    "usdPerSwap": 0.000021
+  },
+  "rules": {
+    "chaser": {
+      "width": 0.1,
+      "k": 1,
+      "delaySeconds": 3,
+      "about": "Published rule: 10% range, move once the price is one range width past the edge"
+    },
+    "closer": {
+      "width": 0.1,
+      "k": 0.25,
+      "delaySeconds": 3,
+      "about": "Same range, move at a quarter width past the edge"
+    },
+    "chase": {
+      "width": 0.05,
+      "k": 0,
+      "delaySeconds": 3,
+      "about": "Narrow range that follows the price as soon as it leaves"
+    },
+    "centered": {
+      "width": 0.1,
+      "k": 1,
+      "delaySeconds": 3,
+      "recenter": true,
+      "about": "Same rule as chaser, but each move swaps into a range centered on the price (pool fee and price impact paid)"
+    }
+  },
+  "summary": {
+    "unichain": {
+      "windows": 9,
+      "swaps": 1257726,
+      "chaserVsLeftAloneUsd": 1489.65538,
+      "watchCostUsd": 26.885089,
+      "chaserNetUsd": 1462.770291,
+      "chaserWorstWindowUsd": 0,
+      "erc20OnlyNetUsd": 800.270509,
+      "closerVsLeftAloneUsd": 1764.209625,
+      "chaseVsLeftAloneUsd": -785.334189,
+      "centeredVsLeftAloneUsd": 3173.149846,
+      "centeredNetUsd": 3146.264758,
+      "centeredSwapCostUsd": 267.211343,
+      "centeredWorstWindowUsd": 0
+    },
+    "baseOutOfSample": {
+      "windows": 2,
+      "swaps": 110831,
+      "chaserVsLeftAloneUsd": 0,
+      "chaserNetUsd": -2.369118,
+      "chaseVsLeftAloneUsd": -1100.656053,
+      "centeredVsLeftAloneUsd": 0
+    }
+  },
+  "rows": [
+    {
+      "window": "bear",
+      "label": "Falling market",
+      "network": "unichain",
+      "fromTime": "2026-11-11T16:09:05Z",
+      "toTime": "2026-11-25T16:09:05Z",
+      "pair": "ETH/USDC",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 166838,
+      "watchCostUsd": 3.566321,
+      "chaser": {
+        "vsLeftAloneUsd": 251.956234,
+        "moves": 2,
+        "netUsd": 248.389913
+      },
+      "closer": {
+        "vsLeftAloneUsd": 273.067111,
+        "moves": 7
+      },
+      "chase": {
+        "vsLeftAloneUsd": 137.035628,
+        "moves": 365
+      },
+      "centered": {
+        "vsLeftAloneUsd": 478.192012,
+        "moves": 1,
+        "swapCostUsd": 15.743379,
+        "netUsd": 474.625691
+      }
+    },
+    {
+      "window": "bear",
+      "label": "Falling market",
+      "network": "unichain",
+      "fromTime": "2026-11-11T16:09:05Z",
+      "toTime": "2026-11-25T16:09:05Z",
+      "pair": "USDC/HYPE",
+      "feePercent": 0.05,
+      "nativeEth": false,
+      "swaps": 238159,
+      "watchCostUsd": 5.090875,
+      "chaser": {
+        "vsLeftAloneUsd": 436.213621,
+        "moves": 2,
+        "netUsd": 431.122746
+      },
+      "closer": {
+        "vsLeftAloneUsd": 768.337771,
+        "moves": 7
+      },
+      "chase": {
+        "vsLeftAloneUsd": 448.608607,
+        "moves": 767
+      },
+      "centered": {
+        "vsLeftAloneUsd": 621.50048,
+        "moves": 1,
+        "swapCostUsd": 91.08562,
+        "netUsd": 616.409605
+      }
+    },
+    {
+      "window": "bear",
+      "label": "Falling market",
+      "network": "unichain",
+      "fromTime": "2026-11-11T16:09:05Z",
+      "toTime": "2026-11-25T16:09:05Z",
+      "pair": "ETH/USDT0",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 84111,
+      "watchCostUsd": 1.797953,
+      "chaser": {
+        "vsLeftAloneUsd": 159.018036,
+        "moves": 2,
+        "netUsd": 157.220083
+      },
+      "closer": {
+        "vsLeftAloneUsd": 175.29752,
+        "moves": 7
+      },
+      "chase": {
+        "vsLeftAloneUsd": -148.997601,
+        "moves": 284
+      },
+      "centered": {
+        "vsLeftAloneUsd": 325.6854,
+        "moves": 1,
+        "swapCostUsd": 61.285196,
+        "netUsd": 323.887448
+      }
+    },
+    {
+      "window": "bull",
+      "label": "Rising market",
+      "network": "unichain",
+      "fromTime": "2026-08-13T00:00:00Z",
+      "toTime": "2026-08-27T00:00:00Z",
+      "pair": "ETH/USDC",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 102492,
+      "watchCostUsd": 2.190864,
+      "chaser": {
+        "vsLeftAloneUsd": 143.943892,
+        "moves": 2,
+        "netUsd": 141.753028
+      },
+      "closer": {
+        "vsLeftAloneUsd": 193.65795,
+        "moves": 7
+      },
+      "chase": {
+        "vsLeftAloneUsd": 493.043753,
+        "moves": 220
+      },
+      "centered": {
+        "vsLeftAloneUsd": 472.980207,
+        "moves": 1,
+        "swapCostUsd": 10.330365,
+        "netUsd": 470.789343
+      }
+    },
+    {
+      "window": "bull",
+      "label": "Rising market",
+      "network": "unichain",
+      "fromTime": "2026-08-13T00:00:00Z",
+      "toTime": "2026-08-27T00:00:00Z",
+      "pair": "USDC/HYPE",
+      "feePercent": 0.05,
+      "nativeEth": false,
+      "swaps": 131739,
+      "watchCostUsd": 2.816046,
+      "chaser": {
+        "vsLeftAloneUsd": 374.903964,
+        "moves": 3,
+        "netUsd": 372.087918
+      },
+      "closer": {
+        "vsLeftAloneUsd": 612.289879,
+        "moves": 11
+      },
+      "chase": {
+        "vsLeftAloneUsd": 1559.602631,
+        "moves": 377
+      },
+      "centered": {
+        "vsLeftAloneUsd": 861.140653,
+        "moves": 2,
+        "swapCostUsd": 53.966085,
+        "netUsd": 858.324606
+      }
+    },
+    {
+      "window": "bull",
+      "label": "Rising market",
+      "network": "unichain",
+      "fromTime": "2026-08-13T00:00:00Z",
+      "toTime": "2026-08-27T00:00:00Z",
+      "pair": "ETH/USDT0",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 46233,
+      "watchCostUsd": 0.988274,
+      "chaser": {
+        "vsLeftAloneUsd": 123.619633,
+        "moves": 2,
+        "netUsd": 122.631359
+      },
+      "closer": {
+        "vsLeftAloneUsd": 166.555578,
+        "moves": 7
+      },
+      "chase": {
+        "vsLeftAloneUsd": 397.006642,
+        "moves": 181
+      },
+      "centered": {
+        "vsLeftAloneUsd": 413.651095,
+        "moves": 1,
+        "swapCostUsd": 34.800699,
+        "netUsd": 412.66282
+      }
+    },
+    {
+      "window": "sideways",
+      "label": "Sideways market",
+      "network": "unichain",
+      "fromTime": "2026-02-21T00:00:00Z",
+      "toTime": "2026-03-07T00:00:00Z",
+      "pair": "ETH/USDC",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 231839,
+      "watchCostUsd": 4.955779,
+      "chaser": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "netUsd": -4.955779
+      },
+      "closer": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0
+      },
+      "chase": {
+        "vsLeftAloneUsd": -1132.804289,
+        "moves": 312
+      },
+      "centered": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "swapCostUsd": 0,
+        "netUsd": -4.955779
+      }
+    },
+    {
+      "window": "sideways",
+      "label": "Sideways market",
+      "network": "unichain",
+      "fromTime": "2026-02-21T00:00:00Z",
+      "toTime": "2026-03-07T00:00:00Z",
+      "pair": "USDC/HYPE",
+      "feePercent": 0.05,
+      "nativeEth": false,
+      "swaps": 137545,
+      "watchCostUsd": 2.940155,
+      "chaser": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "netUsd": -2.940155
+      },
+      "closer": {
+        "vsLeftAloneUsd": -424.996185,
+        "moves": 4
+      },
+      "chase": {
+        "vsLeftAloneUsd": -1359.306905,
+        "moves": 593
+      },
+      "centered": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "swapCostUsd": 0,
+        "netUsd": -2.940155
+      }
+    },
+    {
+      "window": "sideways",
+      "label": "Sideways market",
+      "network": "unichain",
+      "fromTime": "2026-02-21T00:00:00Z",
+      "toTime": "2026-03-07T00:00:00Z",
+      "pair": "ETH/USDT0",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 118770,
+      "watchCostUsd": 2.538822,
+      "chaser": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "netUsd": -2.538822
+      },
+      "closer": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0
+      },
+      "chase": {
+        "vsLeftAloneUsd": -1179.522655,
+        "moves": 287
+      },
+      "centered": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "swapCostUsd": 0,
+        "netUsd": -2.538822
+      }
+    },
+    {
+      "window": "base-holdout",
+      "label": "Base, out of sample",
+      "network": "base",
+      "fromTime": "2026-11-18T16:15:03Z",
+      "toTime": "2026-11-25T16:15:03Z",
+      "pair": "ETH/USDC",
+      "feePercent": 0.05,
+      "nativeEth": true,
+      "swaps": 65471,
+      "watchCostUsd": 1.399505,
+      "chaser": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "netUsd": -1.399505
+      },
+      "closer": {
+        "vsLeftAloneUsd": -49.660633,
+        "moves": 1
+      },
+      "chase": {
+        "vsLeftAloneUsd": -652.915467,
+        "moves": 179
+      },
+      "centered": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "swapCostUsd": 0,
+        "netUsd": -1.399505
+      }
+    },
+    {
+      "window": "base-holdout",
+      "label": "Base, out of sample",
+      "network": "base",
+      "fromTime": "2026-11-18T16:15:03Z",
+      "toTime": "2026-11-25T16:15:03Z",
+      "pair": "USDC/cbBTC",
+      "feePercent": 0.05,
+      "nativeEth": false,
+      "swaps": 45360,
+      "watchCostUsd": 0.969613,
+      "chaser": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "netUsd": -0.969613
+      },
+      "closer": {
+        "vsLeftAloneUsd": -78.31373,
+        "moves": 1
+      },
+      "chase": {
+        "vsLeftAloneUsd": -447.740587,
+        "moves": 137
+      },
+      "centered": {
+        "vsLeftAloneUsd": 0,
+        "moves": 0,
+        "swapCostUsd": 0,
+        "netUsd": -0.969613
+      }
+    }
+  ]
+}
