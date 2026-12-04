@@ -11,6 +11,7 @@ import {
 } from "../src/lib/security.ts";
 import {
   assertSafePublicUrl,
+  MAX_CLIENT_PRICES,
   sanitizeHistory,
   sanitizeNetwork,
 } from "../scripts/sync-config.mjs";
@@ -170,6 +171,18 @@ test("sync-config accepts a chart index only for the network's own factory and p
   assert.equal("extra" in cleaned, false);
   assert.deepEqual(cleaned.moves, good.moves);
   assert.deepEqual(cleaned.vaults, good.vaults);
+
+  // only the newest price points reach the app bundle
+  const many = Array.from({ length: MAX_CLIENT_PRICES + 3 }, (_, i) => [100 + (i % 100), -480, String(i)]);
+  const trimmed = sanitizeHistory({ ...good, prices: many }, network, "test");
+  assert.equal(trimmed.prices.length, MAX_CLIENT_PRICES);
+  assert.deepEqual(trimmed.prices.at(-1), many.at(-1));
+  assert.deepEqual(trimmed.prices[0], many[3]);
+
+  // the bundle keeps exactly as many points as the chart keeps, so neither cuts the other short
+  const hookSrc = readFileSync(path.join(webDir, "src", "hooks", "use-chaser-data.ts"), "utf8");
+  const hookMax = Number(hookSrc.match(/const MAX_HISTORY_POINTS = (\d+);/)?.[1]);
+  assert.equal(MAX_CLIENT_PRICES, hookMax);
 
   const variants = [
     { factory: vault },

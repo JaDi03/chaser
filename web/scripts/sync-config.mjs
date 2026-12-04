@@ -11,6 +11,8 @@ const generatedDir = path.join(webDir, "src", "generated");
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const BYTES32_RE = /^0x[a-fA-F0-9]{64}$/;
+// matches MAX_HISTORY_POINTS in web/src/hooks/use-chaser-data.ts
+export const MAX_CLIENT_PRICES = 5000;
 const UINT_RE = /^\d+$/;
 
 export function assertSafePublicUrl(raw, label, { required = false } = {}) {
@@ -190,7 +192,8 @@ export function sanitizeHistory(raw, network, key) {
     if (!Array.isArray(row) || row.length !== 3) throw new Error(`Invalid row for ${label}`);
     return [assertBlockIn(row[0], fromBlock, toBlock, label), assertTick(row[1], label), assertUintString(row[2], label)];
   });
-  return { factory, poolId, fromBlock, toBlock, toBlockTimestamp, vaults, moves, prices };
+  // the app keeps only its newest price points, so older ones would only make the page heavier
+  return { factory, poolId, fromBlock, toBlock, toBlockTimestamp, vaults, moves, prices: prices.slice(-MAX_CLIENT_PRICES) };
 }
 
 export function syncConfig() {
