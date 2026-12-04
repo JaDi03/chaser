@@ -56,7 +56,7 @@ export function PoolChart({
   const wrongChain = isConnected && connection.chainId !== network.chainId;
 
   const [seriesMode, setSeriesMode] = useState<ChartSeriesMode>("candles");
-  const [timeframeSec, setTimeframeSec] = useState<ChartTimeframe>(300);
+  const [timeframeSec, setTimeframeSec] = useState<ChartTimeframe>(900);
   const [showDepth, setShowDepth] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [showRanges, setShowRanges] = useState(true);
