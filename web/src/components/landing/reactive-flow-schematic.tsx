@@ -157,7 +157,7 @@ function buildFlowNodes(props: ReactiveFlowSchematicProps): FlowNode[] {
       secondaryLabel: "Pool limit",
       secondaryValue: `${props.maxVaults} vaults`,
       description:
-        "Your wallet owns your vault contract. Pause automation or withdraw 100% of your tokens at any time.",
+        "Your wallet owns your vault contract. Withdraw 100% of your tokens at any time, or pause the automation.",
       anchor: { x: 730, y: 312 },
       ringPoint: { x: 573, y: 223 },
       curvePath: "M 573 223 C 644 223, 652 312, 730 312",

@@ -12,7 +12,7 @@ const SAFETY = [
   },
   {
     title: "Withdraw any time",
-    body: "Pause the automation or take everything out whenever you want, even if the automation stops.",
+    body: "Take everything out whenever you want, even if the automation stops. You can also pause the automation.",
   },
   {
     title: "Moving never trades",

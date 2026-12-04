@@ -27,7 +27,7 @@ const PILLARS = [
   },
   {
     title: "Your funds never leave your control",
-    body: "Reactive never holds custody of your tokens and cannot withdraw them. Your wallet owns your vault directly, so you can pause automation or withdraw everything at any time.",
+    body: "Reactive never holds custody of your tokens and cannot withdraw them. Your wallet owns your vault directly, so you can withdraw everything at any time.",
   },
 ];
 

@@ -23,8 +23,9 @@ export interface ReplayPeriod {
   leftAloneUsd: number;
 }
 
-// Source: backtest/replay/README.md and backtest/replay/fork/summary.json (the deployed contracts on a fork of
-// Unichain mainnet, USDC/HYPE pool, 960-tick range; deposit valued at the start price, the rest at the end price)
+// Source: backtest/replay/README.md and backtest/replay/fork/summary.json (Chaser's contracts with the testnet
+// settings, deployed on a fork of Unichain mainnet, USDC/HYPE pool, 960-tick range; deposit valued at the start price,
+// the rest at the end price)
 export const FORK_REPLAY = {
   pool: "USDC/HYPE",
   network: "Unichain mainnet",
@@ -69,7 +70,6 @@ export const REACTIVE_COST_PER_SWAP = "$0.0000214";
 export const VERIFICATION = {
   passingForgeTests: 126,
   killedMutants: 930,
-  listedMoves: 13,
   // every vault move of config/history/unichain-sepolia.json, counted up to block 69,486,317
   onchainMoves: 26,
 } as const;

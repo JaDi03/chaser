@@ -115,7 +115,7 @@ export function ProofTab({ network, onBackToPool }: ProofTabProps) {
               Real market history · {FORK_REPLAY.swaps} real swaps
             </h3>
             <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>
-              Deployed contracts on a {FORK_REPLAY.network} fork · {FORK_REPLAY.pool}
+              Chaser&apos;s contracts, testnet settings, on a {FORK_REPLAY.network} fork · {FORK_REPLAY.pool}
             </span>
           </div>
 
