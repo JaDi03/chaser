@@ -306,7 +306,9 @@ chaser/
 ├── docs/
 │   ├── reactive-economics.md      what watching a busy pool with Reactive costs, measured
 │   └── assets/                    logo
-└── .github/workflows/ci.yml       contracts and web checks on every pull request and push to main
+└── .github/workflows/
+    ├── ci.yml                     contracts and web checks on every pull request and push to main
+    └── history.yml                refreshes config/history every six hours, so the app loads fast
 ```
 
 ## Tech stack
