@@ -269,9 +269,36 @@ Mutation testing of the three contracts, with the results and the command to run
 ## Project structure
 
 ```
-contracts/   Solidity contracts, Foundry tests and the deploy script
-web/         Landing page and app (Next.js)
-config/      Addresses and parameters for each network, one file per network
+chaser/
+├── contracts/                     Solidity, built and tested with Foundry
+│   ├── src/
+│   │   ├── ChaserReactive.sol     Reactive contract on Lasna: watches the pool, decides when a vault moves
+│   │   ├── ChaserFactory.sol      creates one vault per deposit and republishes vault events for Reactive
+│   │   ├── ChaserVault.sol        holds one owner's position; moves it on Reactive's callback, withdraw anytime
+│   │   └── test-utils/            free test tokens for the testnet pool
+│   ├── test/                      126 tests, unit and fork tests on Unichain Sepolia
+│   ├── script/Chaser.s.sol        deploys the Reactive contract and the factory, and opens a vault, from config/
+│   ├── mutation/                  mutation testing results and how to run it again
+│   └── lib/                       forge-std, Uniswap v4 periphery, Reactive library (git submodules)
+├── web/                           landing page and app (Next.js, wagmi, viem)
+│   ├── src/app/                   pages: landing and /app
+│   ├── src/components/            landing sections, pool chart, deposit, portfolio and proof tabs
+│   ├── src/hooks/                 reads the pool, the vaults and their moves from the chain
+│   ├── src/lib/                   contract ABIs, network config, Uniswap v4 math, transactions, security
+│   ├── scripts/                   copies config/ into the app and builds the history of moves
+│   └── tests/                     tests for the log reader, transactions and security headers
+├── config/
+│   ├── networks/                  addresses and parameters, one file per network
+│   └── history/                   every vault creation and move on Unichain Sepolia, for the app
+├── backtest/
+│   ├── replay/                    Chaser's contracts on a Unichain mainnet fork, with real swaps
+│   │   ├── test/                  the Foundry replay and its checks
+│   │   └── fork/                  results and logs of the six runs
+│   └── *.mjs                      download real swaps and a first study of the move rule
+├── docs/
+│   ├── reactive-economics.md      what watching a busy pool with Reactive costs, measured
+│   └── assets/                    logo
+└── .github/workflows/ci.yml       contracts and web checks on every pull request and push to main
 ```
 
 ## Tech stack
