@@ -9,6 +9,8 @@
 
 **Keeps your Uniswap v4 liquidity near the price, with nobody watching it.**
 
+[**Live app**](https://chaser-beta.vercel.app/app) ·
+[**Website**](https://chaser-beta.vercel.app) ·
 [Proof it runs](#proof-it-runs) ·
 [How it works](#how-it-works) ·
 [Real market history](#run-on-real-market-history) ·
@@ -260,6 +262,8 @@ cd ../web
 pnpm install --frozen-lockfile
 pnpm dev            # open http://localhost:3000
 ```
+
+The same app runs at [chaser-beta.vercel.app](https://chaser-beta.vercel.app), with nothing to install.
 
 On the landing page, **Launch App** opens `/app`. Without a wallet you can see the live pool, the vaults on it, every
 move marked on the chart and the on-chain proof. With a wallet on Unichain Sepolia you can get the free test tokens,
