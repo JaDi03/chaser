@@ -1,5 +1,6 @@
 // Builds the history index for one network: every VaultCreated, VaultMoved and pool Swap since the factory was deployed.
-// Usage: pnpm history <network>   (network = a file name in config/networks without .json)
+// Usage: pnpm history <network> [--full]   (network = a file name in config/networks without .json)
+// An existing index is extended from its last block; --full reads everything again.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,7 @@ const repoDir = path.resolve(scriptDir, "..", "..");
 const LOG_WINDOW_BLOCKS = 900n;
 const MAX_RETRIES = 12;
 const PACE_MS = 250;
+const CONFIRMATION_BLOCKS = 120n;
 
 const VAULT_CREATED = parseAbiItem(
   "event VaultCreated(bytes32 indexed poolId, address indexed vault, address indexed owner, int24 tickLower, int24 tickUpper)"
@@ -37,6 +39,14 @@ async function getLogsWithRetry(client, filter) {
   }
 }
 
+function readPrevious(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   const key = process.argv[2];
   if (!key || !/^[a-z0-9-]+$/.test(key)) {
@@ -50,20 +60,46 @@ async function main() {
   }
 
   const client = createPublicClient({ transport: http(net.rpcUrl, { retryCount: 0 }) });
-  const tip = await client.getBlock({ blockTag: "latest" });
-  const toBlock = tip.number;
+  // stop a couple of minutes behind the newest block, so a reorg or a lagging node cannot leave a wrong row behind
+  const latest = await client.getBlockNumber();
+  const toBlock = latest > CONFIRMATION_BLOCKS ? latest - CONFIRMATION_BLOCKS : 0n;
+  const tip = await client.getBlock({ blockNumber: toBlock });
   const createdTopic = toEventSelector(VAULT_CREATED);
   const movedTopic = toEventSelector(VAULT_MOVED);
   const swapTopic = toEventSelector(SWAP);
   const factoryLc = factory.toLowerCase();
   const poolManagerLc = net.uniswap.poolManager.toLowerCase();
 
+  const outFile = path.join(repoDir, "config", "history", `${key}.json`);
   const vaults = [];
   const moves = [];
   const priceByBlock = new Map();
-  const total = Number((toBlock - BigInt(deployBlock)) / LOG_WINDOW_BLOCKS) + 1;
+  // an index of the same deployment is extended from its last block; --full or any mismatch rebuilds it
+  let startBlock = BigInt(deployBlock);
+  const previous = process.argv.includes("--full") ? null : readPrevious(outFile);
+  if (
+    previous &&
+    previous.factory?.toLowerCase() === factoryLc &&
+    previous.poolId?.toLowerCase() === pool.poolId.toLowerCase() &&
+    previous.fromBlock === deployBlock &&
+    Number.isInteger(previous.toBlock) &&
+    previous.toBlock >= deployBlock &&
+    Array.isArray(previous.vaults) &&
+    Array.isArray(previous.moves) &&
+    Array.isArray(previous.prices)
+  ) {
+    vaults.push(...previous.vaults);
+    moves.push(...previous.moves);
+    for (const row of previous.prices) priceByBlock.set(row[0], row);
+    startBlock = BigInt(previous.toBlock) + 1n;
+  }
+  if (startBlock > toBlock) {
+    console.log(`${key}: already up to block ${toBlock}`);
+    return;
+  }
+  const total = Number((toBlock - startBlock) / LOG_WINDOW_BLOCKS) + 1;
   let done = 0;
-  for (let from = BigInt(deployBlock); from <= toBlock; from += LOG_WINDOW_BLOCKS) {
+  for (let from = startBlock; from <= toBlock; from += LOG_WINDOW_BLOCKS) {
     const to = from + LOG_WINDOW_BLOCKS - 1n > toBlock ? toBlock : from + LOG_WINDOW_BLOCKS - 1n;
     // every event read carries the pool id as its first indexed topic, so one request serves all of them
     const logs = await getLogsWithRetry(client, {
@@ -115,9 +151,8 @@ async function main() {
     "}",
     "",
   ].join("\n");
-  const outDir = path.join(repoDir, "config", "history");
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(path.join(outDir, `${key}.json`), body, "utf8");
+  mkdirSync(path.dirname(outFile), { recursive: true });
+  writeFileSync(outFile, body, "utf8");
   console.log(`${key}: ${vaults.length} vaults, ${moves.length} moves, ${prices.length} price points up to block ${toBlock}`);
 }
 
