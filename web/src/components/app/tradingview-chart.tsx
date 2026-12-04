@@ -1130,9 +1130,12 @@ export function TradingViewChart({
 
     return () => {
       window.cancelAnimationFrame(frame);
-      series.detachPrimitive(viewportWatcher);
-      chart.timeScale().unsubscribeVisibleLogicalRangeChange(scheduleSync);
       resizeObs.disconnect();
+      // a removed chart already dropped these, and touching it would schedule a redraw of a disposed canvas
+      if (chartRef.current === chart) {
+        series.detachPrimitive(viewportWatcher);
+        chart.timeScale().unsubscribeVisibleLogicalRangeChange(scheduleSync);
+      }
     };
   }, [
     activeVolumeBars,
