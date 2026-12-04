@@ -55,7 +55,7 @@ What the owner gets:
 
 | Criterion | Where to check it |
 | --- | --- |
-| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. 26 moves on chain, up and down, across six vaults. |
+| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. 26 moves on chain, up and down, across six vaults, up to 2026-12-03. |
 | Integration | [How Reactive Network is used](#how-reactive-network-is-used): the Reactive contract keeps each vault's range and confirmation timer as its own state, follows every vault through one subscription, batches up to 8 vaults in one reaction, asks again for a lost callback, and is the only thing that can move a vault. What watching a busy pool costs, measured: [`docs/reactive-economics.md`](docs/reactive-economics.md). |
 | Usefulness | [The problem](#the-problem), [Run on real market history](#run-on-real-market-history) (the deployed code on a Unichain mainnet fork, with the case where it does worse) and [Safety, in the code](#safety-in-the-code). |
 | Craft | `forge test` (126 tests, including fork tests on the real Uniswap v4 deployment on Unichain Sepolia), 930 of 1,009 mutants killed with every survivor explained ([`contracts/mutation/`](contracts/mutation/README.md)), and CI on every pull request. See [Try it locally](#try-it-locally). |
@@ -99,7 +99,8 @@ withdraw my funds.
 ## How it works
 
 1. The owner creates a personal vault through the factory and deposits both tokens. The vault opens a range around
-   the current price, 960 ticks or about 10% wide in this deployment (`contracts/src/ChaserFactory.sol:115`). If the
+   the current price (`contracts/src/ChaserFactory.sol:132-133`), 960 ticks or about 10% wide in this deployment
+   (`config/networks/unichain-sepolia.json:49`). If the
    price moved more than the owner allowed since they looked, creation reverts, so a price pushed just before the
    deposit cannot set the range (`:126-130`). Creation also pays the vault's own callback reserve, a fixed amount
    that pays Reactive for delivering its future moves and does not come back on withdraw (`:110-112`, `:124`).
@@ -265,9 +266,9 @@ pnpm dev            # open http://localhost:3000
 
 The same app runs at [chaser-beta.vercel.app](https://chaser-beta.vercel.app), with nothing to install.
 
-On the landing page, **Launch App** opens `/app`. Without a wallet you can see the live pool, the vaults on it, every
-move marked on the chart and the on-chain proof. With a wallet on Unichain Sepolia you can get the free test tokens,
-create a vault, push the price with the test swap buttons and watch the vault move.
+On the landing page, **Launch App** opens `/app`. Without a wallet you can see the live pool price, every vault move
+of the pool and the on-chain proof. With a wallet on Unichain Sepolia you can get the free test tokens, create a
+vault, push the price with the test swap buttons and watch your own vault's range move on the chart.
 
 To check the web build the way CI does: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` inside `web/`.
 
@@ -307,7 +308,7 @@ chaser/
 │   ├── reactive-economics.md      what watching a busy pool with Reactive costs, measured
 │   └── assets/                    logo
 └── .github/workflows/
-    ├── ci.yml                     contracts and web checks on every pull request and push to main
+    ├── ci.yml                     contracts and web checks on every pull request
     └── history.yml                refreshes config/history every six hours, so the app loads fast
 ```
 
