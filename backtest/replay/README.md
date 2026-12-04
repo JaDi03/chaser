@@ -83,8 +83,10 @@ trigger alone with 30, 60 and 900 seconds.
 The swaps that move the price are made by the replay, not by the original traders, so they are new transactions with
 the same price path. The liquidity changes of other providers are made by placing a small helper contract at each
 provider's address inside the fork, for that one change, and putting the original code back right after. Both only
-exist inside the local copy. The start of each period, the contracts, the pool, its positions and its math are the
-real ones.
+exist inside the local copy. Reactive Network itself does not run inside the fork: a stand-in for its system contract
+(`contracts/test/mocks/MockSystem.sol`, placed at `test/ForkReplay.t.sol:197`) hands each swap log to
+`ChaserReactive.react()` and delivers the callbacks it asks for to the vault (`:293-302`). The start of each period,
+the contracts, the pool, its positions and its math are the real ones.
 
 The USDC/HYPE pool is the only pool of these periods that Chaser accepts: vaults refuse pools that use native ETH,
 which rules out the ETH/USDC and ETH/USDT0 pools of the same periods.

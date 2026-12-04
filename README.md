@@ -1,19 +1,64 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo.svg" width="88" alt="Chaser logo">
+</picture>
+
 # Chaser
 
+**Keeps your Uniswap v4 liquidity near the price, with nobody watching it.**
+
+[**Live app**](https://chaser-beta.vercel.app/app) ·
+[**Website**](https://chaser-beta.vercel.app) ·
+[Proof it runs](#proof-it-runs) ·
+[How it works](#how-it-works) ·
+[Real market history](#run-on-real-market-history) ·
+[Safety](#safety-in-the-code) ·
+[Try it locally](#try-it-locally)
+
 [![CI](https://github.com/JaDi03/chaser/actions/workflows/ci.yml/badge.svg)](https://github.com/JaDi03/chaser/actions/workflows/ci.yml)
+![Status](https://img.shields.io/badge/status-Unichain%20Sepolia%20%2B%20Lasna%20testnet-2ea44f)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[![Uniswap v4](https://img.shields.io/badge/Uniswap-v4-FF007A)](https://docs.uniswap.org/contracts/v4/overview)
+[![Reactive Network](https://img.shields.io/badge/Reactive%20Network-Lasna-0d9488)](https://dev.reactive.network)
+[![Unichain](https://img.shields.io/badge/Unichain-Sepolia-F50DB4)](https://docs.unichain.org)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.30-363636?logo=solidity&logoColor=white)](https://soliditylang.org)
+[![Foundry](https://img.shields.io/badge/Foundry-1.9.0-1f2937)](https://getfoundry.sh)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![wagmi](https://img.shields.io/badge/wagmi-3-1E1E1E?logo=wagmi)](https://wagmi.sh)
+[![viem](https://img.shields.io/badge/viem-2-1E1E1E)](https://viem.sh)
+
+</div>
 
 Chaser keeps a Uniswap v4 liquidity position near the price without anyone watching it. A Reactive contract follows
 every swap of the pool, and when a trend has clearly left the position behind, the owner's vault moves its liquidity
 next to the price. The move never swaps tokens. Built for the Reactive Omni Buildathon, track **Set It and Forget It**.
 
+On a copy of Unichain mainnet, the same contracts went through three real 14-day periods of the USDC/HYPE pool,
+507,443 swaps. Compared with the same position left alone, Chaser added +451 USD when the price rose and +1,350 USD
+when it fell, and ended 780 USD behind in a period that swung up and down ([details](#run-on-real-market-history)).
+
+What the owner gets:
+
+- **No watching.** The trigger runs inside a Reactive contract, driven by the pool's own swaps. No bot, server or
+  private key keeps it alive.
+- **No swap.** A move only removes and adds liquidity, so it pays no swap fee and has no price impact at any size,
+  and there is no trade for a bot to sandwich.
+- **A move needs a real trend.** The price has to go one full range width past an edge and stay there for the
+  confirmation window, and the vault checks the live price again before it acts.
+- **The funds stay the owner's.** One vault per position, never pooled. Only its owner can withdraw, at any time,
+  with or without Reactive.
+
 ## For judges
 
 | Criterion | Where to check it |
 | --- | --- |
-| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. 26 moves on chain, up and down. |
-| Integration | [How Reactive Network is used](#how-reactive-network-is-used): the Reactive contract keeps each vault's range and confirmation timer as state and is the only thing that can move a vault. |
-| Usefulness | [The problem](#the-problem), [Run on real market history](#run-on-real-market-history) (Chaser's contracts on a Unichain mainnet fork, with the results and the case where it does worse) and [Safety, in the code](#safety-in-the-code). |
-| Craft | `forge test` (126 tests, fork tests on the real Uniswap v4 deployment on Unichain Sepolia), 930 killed mutants, and CI on every pull request. See [Try it locally](#try-it-locally). |
+| Execution | [Proof it runs](#proof-it-runs): a swap on Unichain, the `react()` on Lasna and the vault callbacks, linked to the explorers. 26 moves on chain, up and down, across six vaults, up to 2026-12-03. |
+| Integration | [How Reactive Network is used](#how-reactive-network-is-used): the Reactive contract keeps each vault's range and confirmation timer as its own state, follows every vault through one subscription, batches up to 8 vaults in one reaction, asks again for a lost callback, and is the only thing that can move a vault. What watching a busy pool costs, measured: [`docs/reactive-economics.md`](docs/reactive-economics.md). |
+| Usefulness | [The problem](#the-problem), [Run on real market history](#run-on-real-market-history) (the deployed code on a Unichain mainnet fork, with the case where it does worse) and [Safety, in the code](#safety-in-the-code). |
+| Craft | `forge test` (126 tests, including fork tests on the real Uniswap v4 deployment on Unichain Sepolia), 930 of 1,009 mutants killed with every survivor explained ([`contracts/mutation/`](contracts/mutation/README.md)), and CI on every pull request. See [Try it locally](#try-it-locally). |
 
 ## Proof it runs
 
@@ -22,7 +67,7 @@ Deployed on Unichain Sepolia (chain 1301), watched from Reactive Lasna (chain 53
 | Contract | Address |
 | --- | --- |
 | ChaserFactory (Unichain Sepolia) | [`0x2588abA4D7a3cA6c705631c8Bc4BaF8C948b994C`](https://sepolia.uniscan.xyz/address/0x2588abA4D7a3cA6c705631c8Bc4BaF8C948b994C) |
-| ChaserReactive (Lasna) | `0xE636cF064317A72b080065C0A54774c0b4197D9e` |
+| ChaserReactive (Lasna) | [`0xE636cF064317A72b080065C0A54774c0b4197D9e`](https://lasna.reactscan.net/address/0xE636cF064317A72b080065C0A54774c0b4197D9e) |
 | Test pool (CTA/CTB, 0.30%) | pool id `0x1fc7cf63ceb382ed71e73b57ec4fb18485a8485ef76f397083d3d579fe99fbf1` |
 
 26 vault moves have happened on chain, up and down, across six vaults (counted up to block 69,486,317, 2026-12-03).
@@ -47,10 +92,18 @@ A concentrated position earns fees only while the price is inside its range. Whe
 position stops earning and sits there until the price comes back, which can take days or never happen. Moving it by
 hand means watching the market. Moving it with a bot means trusting a server that has to stay online.
 
+Why I built it: I provide liquidity myself, and checking my positions to see which ones fell out of range took time
+I did not want to spend. With Chaser the vaults move on their own, and I stay their only owner: nobody else can
+withdraw my funds.
+
 ## How it works
 
 1. The owner creates a personal vault through the factory and deposits both tokens. The vault opens a range around
-   the current price (`contracts/src/ChaserFactory.sol:115`).
+   the current price (`contracts/src/ChaserFactory.sol:132-133`), 960 ticks or about 10% wide in this deployment
+   (`config/networks/unichain-sepolia.json:49`). If the
+   price moved more than the owner allowed since they looked, creation reverts, so a price pushed just before the
+   deposit cannot set the range (`:126-130`). Creation also pays the vault's own callback reserve, a fixed amount
+   that pays Reactive for delivering its future moves and does not come back on withdraw (`:110-112`, `:124`).
 2. The Reactive contract on Lasna receives every swap of the pool and every vault event from the factory, so it knows
    each vault's range without reading the destination chain (`contracts/src/ChaserReactive.sol:116`, `:159`, `:280`).
 3. When the price has gone one full range width past an edge and stayed there for the confirmation window, it sends a
@@ -74,6 +127,32 @@ if (block.timestamp < uint256(w.beyondSince) + confirmSeconds) continue;
 
 `contracts/src/ChaserReactive.sol:217`: the price has to stay past that line for `confirmSeconds` (60 seconds in this
 deployment). A single large swap that pushes the price for one block cannot trigger a move.
+
+## How Reactive Network is used
+
+The automation depends on Reactive: without it the vaults never move. `contracts/src/ChaserReactive.sol` runs on
+Lasna and does the work a keeper bot would otherwise do, without a server:
+
+- **It keeps the state itself.** Each vault's range, whether it is paused, when the price crossed its line and
+  whether a move is pending live in the Reactive contract (`:14-24`), so `react()` decides without reading Unichain
+  (`:159-236`).
+- **One subscription follows every vault.** Vaults report their moves, pauses and closing to the factory, and the
+  factory republishes each event with the pool id (`contracts/src/ChaserFactory.sol:168-192`). The Reactive contract
+  subscribes once to the factory for its pool (`:116`), so a new vault never needs a new subscription.
+- **It listens to the pool only when needed.** It subscribes to the pool's swaps while at least one vault is active
+  and unsubscribes when the last one closes (`:275-282`), because every swap costs a reaction.
+- **One reaction serves several vaults.** A swap that crosses the line of several vaults asks for up to 8 callbacks
+  in the same reaction; the vaults left over keep their timer and are asked on a later swap (`:49`, `:219-220`).
+  On Lasna, five vaults moved from [one reaction](https://lasna.reactscan.net/tx/0x6a4c74cdd9a4392684ef3877471f1e5ac19d28360a9d1e8dd98d37aa23fe6f30).
+- **A lost callback is asked again.** A vault marked pending is asked again once `pendingTimeout` (300 seconds here)
+  has passed (`:218`).
+- **The vault only obeys this Reactive contract.** `rebalance()` accepts calls only from the callback proxy on behalf
+  of this pool's Reactive contract (`contracts/src/ChaserVault.sol:160-165`). A closed vault that still gets a
+  callback reports its closing again, so the Reactive contract stops following it (`:167-170`). Every skipped move
+  emits `RebalanceSkipped` with its reason, readable on chain (`:53`, `:293`).
+
+What one reaction costs on Lasna, what watching a busy mainnet pool costs per day, and the choices that keep it low:
+[`docs/reactive-economics.md`](docs/reactive-economics.md).
 
 ## Why the move never swaps
 
@@ -106,7 +185,7 @@ if (movedUp) {
   up if the price recovers.
 - **No keeper.** The trigger runs inside the Reactive contract, driven by the pool's own swap events. No server,
   scheduled job or private key is needed to move the vaults.
-- **One vault per owner.** Funds are never pooled with other users. Only the owner can withdraw.
+- **Each vault has a single owner.** Funds are never pooled with other users, and only that owner can withdraw.
 
 The tradeoff, stated plainly: in a straight trend with no pullback, the new range sits on the far side of the price
 and earns nothing until the price comes back into it. A rebalancer that swaps back to the center would stay in range
@@ -145,8 +224,9 @@ To see what Chaser's contracts do with real prices, the same code, with the sett
 through three real 14-day periods of the USDC/HYPE pool. Every swap of each period was replayed in order, every
 liquidity change that other providers made was made again, and the pool matched the recorded price and liquidity at
 every one of the 507,443 swaps. The real `ChaserReactive` decided when to move, and the real `ChaserVault` moved
-against the real pool and the real Uniswap v4 `PositionManager`. A second vault with the same deposit stayed paused, as
-the position left alone.
+against the real pool and the real Uniswap v4 `PositionManager`. Reactive Network itself does not run inside a fork,
+so a stand-in for its system contract handed each swap to `ChaserReactive` and delivered the callbacks it asked for.
+A second vault with the same deposit stayed paused, as the position left alone.
 
 Chaser is for someone who already provides liquidity, so the comparison is that same position with and without the
 automation. "Left alone" and "With Chaser" are the gain or loss against the same deposit, with the 960-tick range of
@@ -158,8 +238,9 @@ the deployed contracts:
 | Falling, 2026-11-11 to 11-25 | 73.44 to 57.05 | 2 | 9,848 | -1,753 (-17.8%) | -404 (-4.1%) | +1,350 |
 | Swinging, 2026-02-21 to 03-07 | 30.33 to 31.01 | 2 | 9,988 | +571 (+5.7%) | -210 (-2.1%) | -780 |
 
-Every value includes the fees each position earned. Not included: Reactive's fee for watching the pool, 2.82 to 5.09
-USD per period, shared by every vault of the pool, and the gas of the moves, which a vault pays from its own reserve.
+Every value includes the fees each position earned. Not included: Reactive's fee for watching the pool, 2.82, 5.09
+and 2.94 USD in the rising, falling and swinging periods, shared by every vault of the pool, and the gas of the moves,
+which a vault pays from its own reserve.
 
 In the two trends the position left alone ended out of range and stopped earning, while Chaser kept its tokens next
 to the price. In the swinging period the price went up and down by more than a range width, the vault moved at each
@@ -183,29 +264,52 @@ pnpm install --frozen-lockfile
 pnpm dev            # open http://localhost:3000
 ```
 
-On the landing page, **Launch App** opens `/app`. Without a wallet you can see the live pool, the vaults on it, every
-move marked on the chart and the on-chain proof. With a wallet on Unichain Sepolia you can get the free test tokens,
-create a vault, push the price with the test swap buttons and watch the vault move.
+The same app runs at [chaser-beta.vercel.app](https://chaser-beta.vercel.app), with nothing to install.
+
+On the landing page, **Launch App** opens `/app`. Without a wallet you can see the live pool price, every vault move
+of the pool and the on-chain proof. With a wallet on Unichain Sepolia you can get the free test tokens, create a
+vault, push the price with the test swap buttons and watch your own vault's range move on the chart.
 
 To check the web build the way CI does: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` inside `web/`.
 
-## How Reactive Network is used
-
-The automation depends on Reactive: without it the vaults never move.
-
-- `contracts/src/ChaserReactive.sol` is deployed on Lasna. It subscribes once to the factory's events for the pool
-  and, while at least one vault is active, to the pool's swaps on Unichain Sepolia (`:116`, `:280`).
-- Its `react()` keeps each vault's range and confirmation timer as state and asks for callbacks through the system
-  contract (`:159-236`).
-- `contracts/src/ChaserVault.sol` is a Reactive callback contract: `rebalance()` accepts calls only from the callback
-  proxy on behalf of this Reactive contract (`:160-165`).
+Mutation testing of the three contracts, with the results and the command to run it again:
+[`contracts/mutation/README.md`](contracts/mutation/README.md).
 
 ## Project structure
 
 ```
-contracts/   Solidity contracts, Foundry tests and the deploy script
-web/         Landing page and app (Next.js)
-config/      Addresses and parameters for each network, one file per network
+chaser/
+├── contracts/                     Solidity, built and tested with Foundry
+│   ├── src/
+│   │   ├── ChaserReactive.sol     Reactive contract on Lasna: watches the pool, decides when a vault moves
+│   │   ├── ChaserFactory.sol      creates one vault per deposit and republishes vault events for Reactive
+│   │   ├── ChaserVault.sol        holds one owner's position; moves it on Reactive's callback, withdraw anytime
+│   │   └── test-utils/            free test tokens for the testnet pool
+│   ├── test/                      126 tests, unit and fork tests on Unichain Sepolia
+│   ├── script/Chaser.s.sol        deploys the Reactive contract and the factory, and opens a vault, from config/
+│   ├── mutation/                  mutation testing results and how to run it again
+│   └── lib/                       forge-std, Uniswap v4 periphery, Reactive library (git submodules)
+├── web/                           landing page and app (Next.js, wagmi, viem)
+│   ├── src/app/                   pages: landing and /app
+│   ├── src/components/            landing sections, pool chart, deposit, portfolio and proof tabs
+│   ├── src/hooks/                 reads the pool, the vaults and their moves from the chain
+│   ├── src/lib/                   contract ABIs, network config, Uniswap v4 math, transactions, security
+│   ├── scripts/                   copies config/ into the app and builds the history of moves
+│   └── tests/                     tests for the log reader, transactions and security headers
+├── config/
+│   ├── networks/                  addresses and parameters, one file per network
+│   └── history/                   every vault creation and move on Unichain Sepolia, for the app
+├── backtest/
+│   ├── replay/                    Chaser's contracts on a Unichain mainnet fork, with real swaps
+│   │   ├── test/                  the Foundry replay and its checks
+│   │   └── fork/                  results and logs of the six runs
+│   └── *.mjs                      download real swaps and a first study of the move rule
+├── docs/
+│   ├── reactive-economics.md      what watching a busy pool with Reactive costs, measured
+│   └── assets/                    logo
+└── .github/workflows/
+    ├── ci.yml                     contracts and web checks on every pull request
+    └── history.yml                refreshes config/history every six hours, so the app loads fast
 ```
 
 ## Tech stack
