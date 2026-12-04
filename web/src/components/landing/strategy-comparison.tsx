@@ -69,7 +69,6 @@ export function StrategyComparison() {
       style={{ borderTop: "1px solid var(--border-soft)" }}
     >
       <div className="max-w-2xl space-y-3">
-        <div className="chaser-kicker">How it compares</div>
         <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
           Three ways to handle a range the price has left.
         </h2>

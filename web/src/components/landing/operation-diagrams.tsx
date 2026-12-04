@@ -128,7 +128,6 @@ export function OperationDiagrams({
       style={{ borderTop: "1px solid var(--border-soft)" }}
     >
       <div className="max-w-2xl space-y-3">
-        <div className="chaser-kicker">How it moves</div>
         <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
           How Chaser reacts to every market move.
         </h2>

@@ -26,7 +26,6 @@ export function ProofAndCta({
       {/* Unified Hairline KPI Strip */}
       <div className="space-y-6">
         <div className="max-w-2xl space-y-3">
-          <div className="chaser-kicker">Verification</div>
           <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
             Run on real market history. Verified on&#8209;chain.
           </h2>

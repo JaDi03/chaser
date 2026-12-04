@@ -21,9 +21,6 @@ export function LandingHero({
         {/* Left-Aligned Institutional Hero + Compact Verification Strip */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8 text-left">
           <div className="max-w-2xl">
-            <div className="chaser-kicker anim-fade-up mb-3.5">
-              Chaser / Powered by Reactive Network
-            </div>
             <h1 className="anim-fade-up text-3xl sm:text-5xl md:text-[52px] font-medium tracking-[-0.028em] leading-[1.05]">
               Keep your liquidity earning when the market moves.
             </h1>
