@@ -11,7 +11,7 @@ import {
   shortenAddress,
   type NetworkConfig,
 } from "@/lib/networks";
-import { BACKTEST_SUMMARY, shortenHash } from "@/lib/proof";
+import { VERIFICATION, shortenHash } from "@/lib/proof";
 import {
   formatPrice,
   formatTokenUnits,
@@ -168,7 +168,7 @@ export function PoolBottomTabs({
               style={{ backgroundColor: "var(--ok)" }}
             />
             <span className="hidden sm:inline">
-              Proof {BACKTEST_SUMMARY.totalNetUsd} ({BACKTEST_SUMMARY.totalVerifiedMoves} moves)
+              Proof ({VERIFICATION.onchainMoves} on-chain moves, real-history replay)
             </span>
             <span className="sm:hidden">Proof</span>
             <ArrowRight className="h-3 w-3" style={{ color: "var(--accent)" }} />

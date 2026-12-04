@@ -28,10 +28,10 @@ export function ProofAndCta({
         <div className="max-w-2xl space-y-3">
           <div className="chaser-kicker">Verification</div>
           <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.022em] leading-tight">
-            Measured on mainnet data. Verified on&#8209;chain.
+            Run on real market history. Verified on&#8209;chain.
           </h2>
           <p className="text-sm sm:text-base leading-relaxed" style={{ color: "var(--muted)" }}>
-            Every number comes from mainnet swap backtests and verified testnet transactions on {testnetName} and Reactive Lasna.
+            The deployed contracts were run through real Unichain mainnet swaps on a fork, and every move on {testnetName} and Reactive Lasna links to its transactions.
           </p>
         </div>
 
@@ -40,14 +40,11 @@ export function ProofAndCta({
           style={{ borderColor: "var(--border-soft)" }}
         >
           <div className="py-5 pr-4 sm:py-6 sm:pr-6 space-y-1.5 min-w-0 border-r border-b lg:border-b-0" style={{ borderColor: "var(--border-soft)" }}>
-            <div
-              className="num text-xl sm:text-2xl lg:text-[32px] font-medium tracking-tight"
-              style={{ color: "var(--ok)" }}
-            >
-              +$1,463
+            <div className="num text-xl sm:text-2xl lg:text-[32px] font-medium tracking-tight">
+              507,443
             </div>
             <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
-              Net extra return across 9 Unichain runs (+$800 ERC-20 USDC/HYPE alone)
+              Real USDC/HYPE swaps replayed on a mainnet fork; price and liquidity matched the record at every swap
             </div>
           </div>
 
@@ -74,7 +71,7 @@ export function ProofAndCta({
               126
             </div>
             <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
-              Passing Forge tests (including mainnet fork) and 930 killed mutants
+              Passing Forge tests (including fork tests on Unichain Sepolia) and 930 killed mutants
             </div>
           </div>
         </div>

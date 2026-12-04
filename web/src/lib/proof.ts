@@ -13,22 +13,81 @@ export interface VerifiedLoopEntry {
   callbackGas: string;
 }
 
-export const BACKTEST_SUMMARY = {
-  totalSwaps: "1,368,557",
-  positionSizeUsd: "$10,000",
-  totalNetUsd: "+$1,463",
-  erc20OnlyNetUsd: "+$800",
-  unichainRuns: 9,
-  totalRuns: 11,
-  worstVsHoldUsd: "$0",
-  naiveChaseNetUsd: "-$785",
-  measuredCostPerSwap: "$0.0000214",
-  measuredSingleSwapGas: "79,592 gas",
-  batchedFiveCallbacksGas: "186,614 gas",
-  totalVerifiedMoves: 13,
+export interface ReplayPeriod {
+  label: "Rising" | "Falling" | "Swinging";
+  dates: string;
+  hypeUsd: string;
+  moves: number;
+  depositUsd: number;
+  chaserUsd: number;
+  leftAloneUsd: number;
+}
+
+// Source: backtest/replay/README.md and backtest/replay/fork/summary.json (the deployed contracts on a fork of
+// Unichain mainnet, USDC/HYPE pool, 960-tick range; deposit valued at the start price, the rest at the end price)
+export const FORK_REPLAY = {
+  pool: "USDC/HYPE",
+  network: "Unichain mainnet",
+  widthTicks: 960,
+  swaps: "507,443",
+  liquidityChanges: "99,811",
+  periods: [
+    {
+      label: "Rising",
+      dates: "Aug 13 to 27, 2026",
+      hypeUsd: "$56.00 to $82.23",
+      moves: 3,
+      depositUsd: 9832.32,
+      chaserUsd: 10542.52,
+      leftAloneUsd: 10091.45,
+    },
+    {
+      label: "Falling",
+      dates: "Nov 11 to 25, 2026",
+      hypeUsd: "$73.44 to $57.05",
+      moves: 2,
+      depositUsd: 9848.09,
+      chaserUsd: 9444.27,
+      leftAloneUsd: 8094.66,
+    },
+    {
+      label: "Swinging",
+      dates: "Feb 21 to Mar 7, 2026",
+      hypeUsd: "$30.33 to $31.01",
+      moves: 2,
+      depositUsd: 9987.94,
+      chaserUsd: 9778.34,
+      leftAloneUsd: 10558.57,
+    },
+  ] satisfies ReadonlyArray<ReplayPeriod>,
+} as const;
+
+// Reactive's fee for one react() per pool swap, measured on Lasna, at the REACT price of 2026-11-25
+export const REACTIVE_COST_PER_SWAP = "$0.0000214";
+
+// `forge test` on 2026-12-04; mutation runs of 2026-12-01 (Factory, Vault, Reactive)
+export const VERIFICATION = {
   passingForgeTests: 126,
   killedMutants: 930,
+  listedMoves: 13,
+  // every vault move of config/history/unichain-sepolia.json, counted up to block 69,486,317
+  onchainMoves: 26,
 } as const;
+
+/** Gain or loss against the deposit, as "+710 (+7.2%)". */
+export function versusDeposit(valueUsd: number, depositUsd: number): string {
+  const diff = valueUsd - depositUsd;
+  const sign = diff >= 0 ? "+" : "-";
+  const usd = Math.round(Math.abs(diff)).toLocaleString("en-US");
+  const pct = Math.abs((diff / depositUsd) * 100).toFixed(1);
+  return `${sign}$${usd} (${sign}${pct}%)`;
+}
+
+/** What the automation added over the same position left alone, as "+$451". */
+export function chaserAdds(chaserUsd: number, leftAloneUsd: number): string {
+  const diff = chaserUsd - leftAloneUsd;
+  return `${diff >= 0 ? "+" : "-"}$${Math.round(Math.abs(diff)).toLocaleString("en-US")}`;
+}
 
 // Source: .context/factory-loops.md (Unichain Sepolia + Reactive Lasna verified on-chain runs)
 export const VERIFIED_ONCHAIN_LOOPS: ReadonlyArray<VerifiedLoopEntry> = [

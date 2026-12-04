@@ -9,9 +9,13 @@ import {
   type NetworkConfig,
 } from "@/lib/networks";
 import {
-  BACKTEST_SUMMARY,
+  FORK_REPLAY,
+  REACTIVE_COST_PER_SWAP,
+  VERIFICATION,
   VERIFIED_ONCHAIN_LOOPS,
+  chaserAdds,
   shortenHash,
+  versusDeposit,
 } from "@/lib/proof";
 
 interface ProofTabProps {
@@ -108,77 +112,74 @@ export function ProofTab({ network, onBackToPool }: ProofTabProps) {
             style={{ borderBottom: "1px solid var(--border-soft)" }}
           >
             <h3 className="text-sm font-semibold">
-              Mainnet backtest · {BACKTEST_SUMMARY.totalSwaps} real swaps
+              Real market history · {FORK_REPLAY.swaps} real swaps
             </h3>
             <span className="text-xs font-mono" style={{ color: "var(--muted)" }}>
-              Unichain &amp; Base · {BACKTEST_SUMMARY.positionSizeUsd} position
+              Deployed contracts on a {FORK_REPLAY.network} fork · {FORK_REPLAY.pool}
             </span>
           </div>
 
           <div
-            className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x text-xs"
-            style={{
-              borderBottom: "1px solid var(--border-soft)",
-              borderColor: "var(--border-soft)",
-            }}
+            className="overflow-x-auto px-4 lg:px-6 py-3"
+            style={{ borderBottom: "1px solid var(--border-soft)" }}
           >
-            <div className="px-4 lg:px-6 py-4">
-              <div
-                className="num text-2xl font-semibold"
-                style={{ color: "var(--ok)" }}
-              >
-                {BACKTEST_SUMMARY.totalNetUsd}
-              </div>
-              <div
-                className="mt-1 leading-relaxed"
-                style={{ color: "var(--muted)" }}
-              >
-                Net across {BACKTEST_SUMMARY.unichainRuns} Unichain runs after Reactive costs ({BACKTEST_SUMMARY.erc20OnlyNetUsd} ERC-20 pools only)
-              </div>
-            </div>
-
-            <div
-              className="px-4 lg:px-6 py-4"
-              style={{ borderColor: "var(--border-soft)" }}
-            >
-              <div className="num text-2xl font-semibold">
-                {BACKTEST_SUMMARY.worstVsHoldUsd}
-              </div>
-              <div
-                className="mt-1 leading-relaxed"
-                style={{ color: "var(--muted)" }}
-              >
-                Worst run vs. leaving the position alone (never worse across {BACKTEST_SUMMARY.totalRuns} runs)
-              </div>
-            </div>
-
-            <div
-              className="px-4 lg:px-6 py-4"
-              style={{ borderColor: "var(--border-soft)" }}
-            >
-              <div
-                className="num text-2xl font-semibold"
-                style={{ color: "var(--neg)" }}
-              >
-                {BACKTEST_SUMMARY.naiveChaseNetUsd}
-              </div>
-              <div
-                className="mt-1 leading-relaxed"
-                style={{ color: "var(--muted)" }}
-              >
-                Naive chasing with no distance rule on the exact same swaps
-              </div>
-            </div>
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--muted)" }}>
+                  <th className="py-2 pr-4 font-medium">14 days</th>
+                  <th className="py-2 pr-4 font-medium">HYPE price</th>
+                  <th className="py-2 pr-4 font-medium text-right">Moves</th>
+                  <th className="py-2 pr-4 font-medium text-right">Deposit</th>
+                  <th className="py-2 pr-4 font-medium text-right">Left alone</th>
+                  <th className="py-2 pr-4 font-medium text-right">With Chaser</th>
+                  <th className="py-2 font-medium text-right">Chaser adds</th>
+                </tr>
+              </thead>
+              <tbody>
+                {FORK_REPLAY.periods.map((p) => (
+                  <tr key={p.label} style={{ borderBottom: "1px solid var(--border-soft)" }}>
+                    <td className="py-2 pr-4">
+                      <div className="font-medium">{p.label}</div>
+                      <div style={{ color: "var(--faint)" }}>{p.dates}</div>
+                    </td>
+                    <td className="py-2 pr-4 num">{p.hypeUsd}</td>
+                    <td className="py-2 pr-4 num text-right">{p.moves}</td>
+                    <td className="py-2 pr-4 num text-right">
+                      ${Math.round(p.depositUsd).toLocaleString("en-US")}
+                    </td>
+                    <td className="py-2 pr-4 num text-right">
+                      {versusDeposit(p.leftAloneUsd, p.depositUsd)}
+                    </td>
+                    <td className="py-2 pr-4 num text-right">
+                      {versusDeposit(p.chaserUsd, p.depositUsd)}
+                    </td>
+                    <td className="py-2 num text-right font-medium">
+                      {chaserAdds(p.chaserUsd, p.leftAloneUsd)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <div
-            className="px-4 lg:px-6 py-2.5 text-xs leading-relaxed"
+            className="px-4 lg:px-6 py-2.5 text-xs leading-relaxed space-y-1.5"
             style={{
               borderBottom: "1px solid var(--border-soft)",
-              color: "var(--faint)",
+              color: "var(--muted)",
             }}
           >
-            Scope note: two of the three backtested Unichain price series use native ETH, while Chaser vaults currently support ERC-20 pairs only ({BACKTEST_SUMMARY.erc20OnlyNetUsd} net on ERC-20 USDC/HYPE alone).
+            <p>
+              &quot;Left alone&quot; and &quot;With Chaser&quot; are the gain or loss against the same deposit: the same
+              position, once never moved and once moved by Chaser. Every swap and every other provider&apos;s liquidity
+              change of the period was replayed in order, and the pool matched the recorded price and liquidity at every
+              swap.
+            </p>
+            <p>
+              When the price swings back and forth by more than a range width, the vault moves each time and can end
+              below the position left alone, as in the swinging period. Details and how to run it again:
+              backtest/replay/README.md.
+            </p>
           </div>
 
           <div className="px-4 lg:px-6 py-4 space-y-3">
@@ -187,7 +188,7 @@ export function ProofTab({ network, onBackToPool }: ProofTabProps) {
                 Verified on-chain Reactive loops ({network.name} &lt;-&gt; Lasna)
               </span>
               <span className="num font-mono" style={{ color: "var(--muted)" }}>
-                Measured Reactive cost: {BACKTEST_SUMMARY.measuredCostPerSwap} / swap
+                Measured Reactive cost: {REACTIVE_COST_PER_SWAP} / swap
               </span>
             </div>
 
@@ -369,8 +370,8 @@ export function ProofTab({ network, onBackToPool }: ProofTabProps) {
           >
             Built with Uniswap v4 and{" "}
             <span style={{ color: "var(--muted)" }}>reactive-lib-omni</span>.{" "}
-            {BACKTEST_SUMMARY.passingForgeTests} passing Forge tests (including mainnet fork) and{" "}
-            {BACKTEST_SUMMARY.killedMutants} killed mutants.
+            {VERIFICATION.passingForgeTests} passing Forge tests (including fork tests on Unichain Sepolia) and{" "}
+            {VERIFICATION.killedMutants} killed mutants.
           </div>
         </aside>
       </div>

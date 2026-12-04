@@ -136,7 +136,7 @@ export function OperationDiagrams({
           className="text-sm sm:text-base leading-relaxed"
           style={{ color: "var(--muted)" }}
         >
-          Fixed {rangeHalfPct} band with a one-width trigger buffer. Your position stays untouched through sideways chop and moves only when a real trend holds past {confirmSeconds} s (900 s on mainnet).
+          Fixed {rangeHalfPct} band with a one-width trigger buffer. Your position stays untouched through swings smaller than a range width and moves only when the price holds past the line for {confirmSeconds} s.
         </p>
       </div>
 
