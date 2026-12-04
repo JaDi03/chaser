@@ -1,0 +1,11 @@
+{
+  "../../contracts/lib/forge-std": {
+    "rev": "f3dae6e6ee381f25eb6a246f7da9b85c91a68219"
+  },
+  "../../contracts/lib/reactive-lib-omni": {
+    "rev": "3ade0dcf1d27e67e5783ef807e73a1b9e0c0cce8"
+  },
+  "../../contracts/lib/v4-periphery": {
+    "rev": "c6e4754dab11bd38c6f08ac51c3c868569e93d64"
+  }
+}

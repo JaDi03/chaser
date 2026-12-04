@@ -1,0 +1,8 @@
+data/
+out/
+cache/
+moves/
+*.log
+!fork/*.log
+fork/*pilot*
+fork/*-full.*

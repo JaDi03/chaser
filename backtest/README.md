@@ -6,6 +6,10 @@ compares each result with the same position left alone. Anyone can download the 
 The question it answers: when the price trends away from a concentrated position, does moving the position next to
 the price earn more than leaving it where it was, after paying Reactive to watch the pool?
 
+This model uses a range of plus or minus 10% around the price and moves half a range width past the edge, which is
+not how the deployed contracts are set (a range about 10% wide, moved one full width past the edge). For the
+deployed contracts, run on a mainnet fork with the real pool, see [`replay/README.md`](replay/README.md).
+
 ## Results
 
 A 10,000 USD position with a 10% range, on three Unichain pools over three 14-day markets, plus two Base pools over 7
