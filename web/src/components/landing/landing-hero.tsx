@@ -29,7 +29,7 @@ export function LandingHero({
               className="anim-fade-up anim-delay-1 mt-4 max-w-xl text-sm sm:text-base leading-relaxed"
               style={{ color: "var(--muted)" }}
             >
-              Concentrated liquidity stops earning the moment price leaves your range. Chaser uses Reactive Network to watch the market on-chain and move your Uniswap v4 vault automatically on real trends, with zero servers and zero swaps.
+              Provide liquidity on Uniswap v4 without watching ranges all day. Concentrated positions stop earning the moment price leaves your range. Chaser uses Reactive Network to watch the pool on-chain and move your vault automatically on confirmed trends, with zero servers and zero swaps.
             </p>
 
             <div className="anim-fade-up anim-delay-2 mt-7 flex flex-wrap items-center gap-3">

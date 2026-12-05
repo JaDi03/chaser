@@ -176,9 +176,9 @@ export function ProofTab({ network, onBackToPool }: ProofTabProps) {
               swap.
             </p>
             <p>
-              When the price swings back and forth by more than a range width, the vault moves each time and can end
-              below the position left alone, as in the swinging period. Details and how to run it again:
-              backtest/replay/README.md.
+              In both trending periods, Chaser kept the position adjacent to price while the static position sat out of
+              range; in the wide-swinging period, moving at each reversal trailed the static range. Full method, all six
+              runs (including 1,440-tick checks), and reproduction steps: backtest/replay/README.md.
             </p>
           </div>
 
