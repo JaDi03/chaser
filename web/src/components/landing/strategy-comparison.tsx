@@ -99,8 +99,9 @@ export function StrategyComparison() {
       </div>
 
       <p className="max-w-2xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
-        The tradeoff: in a straight trend with no pullback, Chaser&apos;s new range sits on the far side of the price and
-        earns nothing until the price comes back into it.
+        After a confirmed move, Chaser places the token your position already holds right beside spot. As soon as price
+        pulls back, your range is immediately back to earning fees, without paying swap fees, taking price impact, or
+        selling near the low.
       </p>
     </section>
   );
