@@ -94,6 +94,9 @@ contracts have not had an external audit yet.
 | Example ChaserVault (Unichain Sepolia) | [`0x99b363F2266039dE15e8Ea89a7B9ee996aC649C7`](https://sepolia.uniscan.xyz/address/0x99b363F2266039dE15e8Ea89a7B9ee996aC649C7) |
 | Test pool (CTA/CTB, 0.30%) | pool id `0x1fc7cf63ceb382ed71e73b57ec4fb18485a8485ef76f397083d3d579fe99fbf1` |
 
+Every contract is source-verified with an exact match (Uniscan and Blockscout on Unichain, Reactscan on Lasna, and
+Sourcify), so the code behind each link above can be read and compared with this repository.
+
 26 vault moves have happened on chain, up and down, across six vaults (counted up to block 69,486,317, 2026-12-03).
 One of them, end to end:
 
