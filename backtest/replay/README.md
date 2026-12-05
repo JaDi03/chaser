@@ -3,7 +3,8 @@
 This folder runs Chaser's own contracts through three real 14-day periods of the USDC/HYPE pool on Unichain mainnet,
 and reports what a deposit would have ended with. It answers a simple question: if you had put about 10,000 USD into
 a Chaser vault on that day, what would you have at the end, and how does that compare with the same position left
-alone? Chaser is for someone who already provides liquidity, so that position is the comparison that matters.
+alone? Chaser is for someone choosing to provide liquidity on Uniswap v4, so opening that same position without
+automation is the comparison that matters.
 
 ## How it is run
 
