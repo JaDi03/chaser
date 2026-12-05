@@ -42,14 +42,13 @@ Unichain to shift its remaining token into a single-sided range right beside spo
 swapping a single token. Built for the Reactive Omni Buildathon, track **Set It and Forget It**.
 
 Replayed on a copy of Unichain mainnet through 507,443 real swaps of the USDC/HYPE pool, the same contract code as
-the testnet deployment kept the position earning when the market trended — **+451 USD** in a rising period and
-**+1,350 USD** in a falling one — while losing **-780 USD** in a swinging period where price reversed across the
-960-tick band, compared with the exact same position left alone
-([all three periods](#run-on-real-market-history)).
+the testnet deployment kept the position earning when the market trended: **+451 USD** in a rising period and
+**+1,350 USD** in a falling one, compared with the exact same position left alone. In a swinging period where price
+reversed across the 960-tick band, the result was **-780 USD** ([all three periods](#run-on-real-market-history)).
 
 Try it now with no install at [chaser-beta.vercel.app/app](https://chaser-beta.vercel.app/app): connect a wallet on
 Unichain Sepolia, mint free test tokens, create a vault, and push the price with the test swap buttons to watch
-Reactive move your range live — or watch the full walkthrough in the
+Reactive move your range live, or watch the full walkthrough in the
 [demo video on X](https://x.com/_Ja_V1/status/2129168234419306734).
 
 <p align="center">
@@ -162,7 +161,7 @@ if (block.timestamp < uint256(w.beyondSince) + confirmSeconds) continue;
 
 `contracts/src/ChaserReactive.sol:217`: the price has to stay past that line for `confirmSeconds`, set per deployment:
 60 seconds on this testnet so a demo move takes a minute, and 900 seconds planned for mainnet. Because Reactive is
-event-driven (there is no wall-clock cron), the timer is checked when another swap arrives after `confirmSeconds` — on
+event-driven (there is no wall-clock cron), the timer is checked when another swap arrives after `confirmSeconds`: on
 a busy pool that happens within seconds, and on a quiet testnet pool a second test swap triggers the check. A single
 large swap that pushes the price for one block cannot trigger a move.
 
@@ -194,7 +193,7 @@ while `contracts/src/ChaserVault.sol` extends `AbstractCallback` on Unichain:
 - **Watching is cheap and shared.** One reaction to a swap that changes nothing costs about 0.0000214 USD, so
   watching a busy mainnet pool costs 0.07 to 0.36 USD a day for the whole pool. Each user funds their own vault's
   callback reserve on Unichain (`depositTo(vault)`), while `ChaserReactive`'s REACT balance on Lasna pays for watching
-  the pool — one shared cost across every vault on it. Today the operator funds that REACT balance, and anyone can top
+  the pool, one shared cost across every vault on it. Today the operator funds that REACT balance, and anyone can top
   it up permissionlessly (on mainnet, a small sponsor or community reserve covers the ~0.07–0.36 USD/day pool cost).
   If that REACT balance runs out, Reactive pauses delivery until topped up, while every vault remains withdrawable by
   its owner on Unichain. Measurements and design choices: [`docs/reactive-economics.md`](docs/reactive-economics.md).
@@ -226,14 +225,12 @@ if (movedUp) {
 - **No swap fee and no price impact, at any size.** Adding liquidity does not move the price, so a large position
   moves for about the same gas as a small one.
 - **The move itself never sells.** A rebalancer that swaps back to the center sells part of the token that just
-  fell, near the low. Chaser keeps it and offers it back to the market just above the price, earning fees on the way
-  up if the price recovers.
-- **No keeper.** The trigger runs inside the Reactive contract, driven by the pool's own swap events. No server,
-  scheduled job or private key is needed to move the vaults.
+  fell, near the low. Chaser keeps it and offers it back to the market just above the price. From there the range
+  works like a limit order: when the price bounces into it, it sells gradually at prices above the low and earns the
+  pool fee on every fill.
 - **Every fee stays the owner's.** Burning the old position collects its fees in both tokens. The token being moved
   goes into the new range with its fees; the fees earned in the other token stay in the vault and leave with
   `withdraw` (`contracts/src/ChaserVault.sol:200-203`, `:278-281`, `:285-289`).
-- **Each vault has a single owner.** Funds are never pooled with other users, and only that owner can withdraw.
 
 Where the new range sits: right beside the price, on the side the price came from, holding the token the position
 already has. The first pullback brings the price straight back into it and it earns again, without the vault having
@@ -297,8 +294,9 @@ which a vault pays from its own reserve.
 
 In the two trends the position left alone ended out of range and stopped earning, while Chaser kept its tokens next
 to the price. In the falling period, most of the +1,350 USD advantage came from inventory effect rather than swap fees
-alone: placing the single-sided HYPE band just above spot sold part of the token into bounces on the way down instead
-of holding all of it idle out of range. In the swinging period the price moved back and forth by more than a range
+alone: the single-sided HYPE band just above spot worked like a limit order, so bounces on the way down filled part
+of it above the low, with the pool fee on top, instead of the token sitting idle out of range.
+In the swinging period the price moved back and forth by more than a range
 width, triggering moves at each reversal and ending below the static position. Range width is configured per pool at
 deployment: in a follow-up check with a wider 1,440-tick band on the same three periods, Chaser added +478 and +510 USD
 in the trends and matched the static position in the swinging period (a setting worth testing across more pairs). Note
